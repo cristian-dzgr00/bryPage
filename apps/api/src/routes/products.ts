@@ -6,7 +6,8 @@ export function productsRouter(products: ProductsRepository): Router {
   const r = Router();
   r.get('/', (req, res) => {
     const q = ProductQuerySchema.parse(req.query);
-    res.set('Cache-Control', 'public, max-age=30');
+    // Siempre se valida con el servidor (ETag): un producto oculto o editado deja de verse al instante
+    res.set('Cache-Control', 'no-cache');
     res.json({ items: products.listPublic(q), facets: products.facets() });
   });
   r.get('/:slug', (req, res) => {

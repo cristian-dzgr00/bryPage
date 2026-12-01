@@ -96,6 +96,8 @@ describe('productos', () => {
     expect(list.body.facets.brands).toEqual(['Jordan']);
     expect((await request(app).get('/api/products?size=10')).body.items).toHaveLength(0);
 
+    // El navegador no puede guardar el listado: al ocultar un producto deja de verse enseguida
+    expect(list.headers['cache-control']).toBe('no-cache');
     await request(app).put(`/api/admin/products/${created.body.id}`).set('Cookie', cookie).set('X-BryBall-Admin', '1').send({ ...product, active: false });
     expect((await request(app).get('/api/products')).body.items).toHaveLength(0);
     expect((await request(app).get(`/api/products/${created.body.slug}`)).status).toBe(404);

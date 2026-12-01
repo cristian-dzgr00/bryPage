@@ -93,7 +93,8 @@ export function createApp(deps: AppDeps): Express {
   api.use('/config', configRouter(trm, { paymentsEnabled: !!deps.bold, whatsapp: deps.whatsappNumber }));
   api.use('/products', productsRouter(products));
   api.get('/categories', (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=30');
+    // Siempre se valida con el servidor (ETag): un producto oculto o editado deja de verse al instante
+    res.set('Cache-Control', 'no-cache');
     res.json(subcategories.list());
   });
   api.use('/account', accountRouter({ customers, products, orders, key: ckey, secureCookies: !!deps.secureCookies }));
