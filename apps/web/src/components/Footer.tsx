@@ -7,7 +7,6 @@ import './Footer.css';
 
 export function Footer() {
   const wa = waLink('Hola BryBall, quiero más información.');
-  const year = new Date().getFullYear();
   const social = [
     SITE.instagram && { label: 'Instagram', href: SITE.instagram, icon: 'instagram' as const },
     SITE.facebook && { label: 'Facebook', href: SITE.facebook, icon: 'facebook' as const },
@@ -71,7 +70,7 @@ export function Footer() {
 
       <div className="wrap ftr-bottom">
         <span>
-          © {year} {SITE.brandFull}
+          © 2013 {SITE.brandFull}
         </span>
         <span className="ftr-pay">
           <Icon name="lock" size={16} /> Pagos procesados por Bold
