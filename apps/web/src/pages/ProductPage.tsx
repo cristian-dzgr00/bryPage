@@ -1,5 +1,5 @@
 import { categoryLabel } from '@bryball/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
 import { ProductImage } from '../components/store/ProductImage';
@@ -19,6 +19,7 @@ export function ProductPage() {
   const { add } = useCart();
   const { trm } = useSite();
   const [img, setImg] = useState(0);
+  const touchX = useRef<number | null>(null);
   const [size, setSize] = useState('');
   const [error, setError] = useState('');
 
@@ -61,6 +62,10 @@ export function ProductPage() {
   const wa = waLink(`Hola BryBall, tengo una pregunta sobre ${p.brand} ${p.name}${size ? ` (talla ${size})` : ''}.`);
   const others = related.status === 'ok' && related.data ? related.data.items.filter((x) => x.id !== p.id).slice(0, 4) : [];
 
+  const total = p.images.length;
+  // Pasa de foto en círculo: después de la última vuelve a la primera
+  const go = (dir: 1 | -1) => setImg((i) => (i + dir + total) % total);
+
   return (
     <>
       <div className="wrap pdp">
@@ -69,7 +74,32 @@ export function ProductPage() {
         </nav>
 
         <div className="pdp-gallery">
-          <ProductImage src={p.images[img]} alt={`${p.brand} ${p.name}`} eager className="pdp-main" />
+          <div
+            className="pdp-stage"
+            onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
+            onTouchEnd={(e) => {
+              const start = touchX.current;
+              const end = e.changedTouches[0]?.clientX;
+              touchX.current = null;
+              if (start == null || end == null || Math.abs(end - start) < 40 || total < 2) return;
+              go(end < start ? 1 : -1);
+            }}
+          >
+            <ProductImage src={p.images[img]} alt={`${p.brand} ${p.name}`} eager className="pdp-main" />
+            {total > 1 && (
+              <>
+                <button type="button" className="pdp-nav prev" aria-label="Foto anterior" onClick={() => go(-1)}>
+                  <Icon name="prev" size={22} />
+                </button>
+                <button type="button" className="pdp-nav next" aria-label="Foto siguiente" onClick={() => go(1)}>
+                  <Icon name="next" size={22} />
+                </button>
+                <span className="pdp-count num" aria-live="polite">
+                  {img + 1} / {total}
+                </span>
+              </>
+            )}
+          </div>
           {p.images.length > 1 && (
             <div className="pdp-thumbs" role="tablist" aria-label="Fotos del producto">
               {p.images.map((src, i) => (
