@@ -188,7 +188,18 @@ export function ShopPage() {
             </button>
           </div>
 
-          {subGroups.length > 0 && (
+          {!cats.length && (
+            <fieldset>
+              <legend>Tipo de producto</legend>
+              {STORE_CATEGORIES.map((c) => (
+                <button key={c.id} type="button" className="fopt fcheck" aria-pressed={false} onClick={() => toggleCat(c.id)}>
+                  {c.label}
+                </button>
+              ))}
+            </fieldset>
+          )}
+
+          {cats.length > 0 && subGroups.length > 0 && (
             <fieldset>
               <legend>Categoría</legend>
               {subGroups.map((g) => (
