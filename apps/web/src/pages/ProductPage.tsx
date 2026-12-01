@@ -2,6 +2,7 @@ import { categoryLabel } from '@bryball/core';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { Lightbox } from '../components/store/Lightbox';
 import { ProductImage } from '../components/store/ProductImage';
 import { waLink } from '../content/site';
 import { useAsync } from '../hooks/useAsync';
@@ -20,6 +21,7 @@ export function ProductPage() {
   const { trm } = useSite();
   const [img, setImg] = useState(0);
   const touchX = useRef<number | null>(null);
+  const [zoom, setZoom] = useState(false);
   const [size, setSize] = useState('');
   const [error, setError] = useState('');
 
@@ -29,6 +31,7 @@ export function ProductPage() {
 
   useEffect(() => {
     setImg(0);
+    setZoom(false);
     setSize('');
     setError('');
   }, [slug]);
@@ -86,6 +89,13 @@ export function ProductPage() {
             }}
           >
             <ProductImage src={p.images[img]} alt={`${p.brand} ${p.name}`} eager className="pdp-main" />
+            {p.images[img] && (
+              <button type="button" className="pdp-zoom" aria-label="Ver foto en grande" onClick={() => setZoom(true)}>
+                <span className="pdp-zoom-hint">
+                  <Icon name="search" size={16} /> Clic para ampliar
+                </span>
+              </button>
+            )}
             {total > 1 && (
               <>
                 <button type="button" className="pdp-nav prev" aria-label="Foto anterior" onClick={() => go(-1)}>
@@ -206,6 +216,7 @@ export function ProductPage() {
           </div>
         </section>
       )}
+      {zoom && p.images.length > 0 && <Lightbox images={p.images} index={img} alt={`${p.brand} ${p.name}`} onIndex={setImg} onClose={() => setZoom(false)} />}
     </>
   );
 }

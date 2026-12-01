@@ -379,3 +379,30 @@
 .place-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field select:disabled { background: var(--off); color: var(--muted); cursor: not-allowed; }
 @media (max-width: 420px) { .place-row { grid-template-columns: 1fr; } }
+
+/* ── Foto en grande ─────────────────────── */
+.pdp-zoom { position: absolute; inset: 0; z-index: 1; border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: var(--r-lg); }
+.pdp-zoom:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.pdp-zoom-hint {
+  position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: rgb(17 17 17 / 0.6); color: var(--white); font-size: 12px; font-weight: 700; opacity: 0; transform: translateY(4px); transition: opacity 0.2s, transform 0.2s var(--ease);
+}
+.pdp-stage:hover .pdp-zoom-hint, .pdp-zoom:focus-visible .pdp-zoom-hint { opacity: 1; transform: none; }
+.pdp-nav, .pdp-count { z-index: 2; }
+.lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 56px 72px; background: rgb(10 10 10 / 0.92); animation: fade-in 0.2s ease both; }
+.lb-img { max-width: 100%; max-height: calc(100dvh - 112px); object-fit: contain; border-radius: 12px; background: var(--white); cursor: zoom-out; animation: lb-pop 0.25s var(--ease) both; }
+@keyframes lb-pop { from { opacity: 0; transform: scale(0.96); } }
+@keyframes fade-in { from { opacity: 0; } }
+.lb-close, .lb-nav { position: absolute; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.12); color: var(--white); cursor: pointer; transition: background 0.2s; }
+.lb-close { top: 14px; right: 14px; width: 48px; height: 48px; }
+.lb-nav { top: 50%; transform: translateY(-50%); width: 54px; height: 54px; }
+.lb-nav.prev { left: 12px; }
+.lb-nav.next { right: 12px; }
+.lb-close:hover, .lb-nav:hover { background: var(--red); }
+.lb-count { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.12); color: var(--white); font-size: 13px; font-weight: 700; }
+@media (max-width: 640px) {
+  .lightbox { padding: 64px 8px; }
+  .lb-nav { top: auto; bottom: 10px; transform: none; width: 46px; height: 46px; }
+  .pdp-zoom-hint { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lightbox, .lb-img { animation: none; } }
