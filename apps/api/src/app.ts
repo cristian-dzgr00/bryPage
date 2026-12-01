@@ -91,7 +91,7 @@ export function createApp(deps: AppDeps): Express {
 
   // El webhook necesita el cuerpo crudo para verificar la firma: va antes del parser JSON
   app.use('/api/payments', rateLimit({ windowMs: 60_000, max: 120 }), paymentsRouter(deps.db, deps.bold, service, !!deps.boldTestMode));
-  app.use('/api/admin', adminRouter({ users: adminUsers, key: adminKey(deps.sessionSecret), sendMail: deps.sendMail ?? null, publicUrl: deps.publicUrl, products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
+  app.use('/api/admin', adminRouter({ users: adminUsers, key: adminKey(deps.sessionSecret), sendMail: deps.sendMail ?? null, publicUrl: deps.publicUrl, logoPath: deps.webDist ? resolve(deps.webDist, 'logo.png') : null, products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
 
   app.use(express.json({ limit: '32kb' }));
   app.use('/uploads', express.static(resolve(deps.uploadsDir), { maxAge: '30d', immutable: true, index: false, fallthrough: false }));

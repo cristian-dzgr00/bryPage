@@ -96,6 +96,13 @@
 .you { font-style: normal; font-weight: 500; font-size: 13px; color: var(--muted); }
 
 /* Pedidos */
+.orders-tools { align-items: center; }
+.orders-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--gray-8); }
+.orders-sort select { min-height: 46px; padding: 0 36px 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--white); font-weight: 600; font-size: 14px; cursor: pointer; }
+.order-group + .order-group { margin-top: 26px; }
+.order-group-title { font-size: 20px; margin-bottom: 10px; display: flex; align-items: baseline; gap: 10px; }
+.order-group-title small { font-size: 13px; font-weight: 500; }
+.see-product { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--red); white-space: nowrap; }
 .orders { display: grid; gap: 10px; }
 .order-row { overflow: hidden; }
 .order-sum { display: grid; grid-template-columns: 1.3fr 1.2fr 1fr auto auto; gap: 16px; align-items: center; width: 100%; padding: 16px 20px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 14px; }

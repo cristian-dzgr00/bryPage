@@ -10,6 +10,7 @@ import type { CustomersRepository } from '../repositories/customersRepository';
 import type { OrdersRepository, SettingsRepository } from '../repositories/ordersRepository';
 import type { ProductsRepository } from '../repositories/productsRepository';
 import type { SendMail } from '../services/mailer';
+import { ordersByBrandPdf } from '../services/ordersPdf';
 import type { SubcategoriesRepository } from '../repositories/subcategoriesRepository';
 import { hashPassword, signSession, verifyPassword } from '../services/auth';
 import {
@@ -36,6 +37,8 @@ export interface AdminDeps {
   /** Envío de correos; null si no hay SMTP (el enlace queda en los registros del servidor). */
   sendMail: SendMail | null;
   publicUrl: string;
+  /** Logo para el PDF de pedidos (opcional). */
+  logoPath?: string | null;
   products: ProductsRepository;
   subcategories: SubcategoriesRepository;
   customers: CustomersRepository;
@@ -301,6 +304,16 @@ export function adminRouter(d: AdminDeps): Router {
 
   // ── Pedidos y ajustes ──
   r.get('/orders', (_req, res) => res.json(d.orders.list().map(publicOrder)));
+  r.get('/orders/export.pdf', async (_req, res) => {
+    const pdf = await ordersByBrandPdf(d.orders.list(10_000), { logoPath: d.logoPath });
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="pedidos-por-marca-${day}.pdf"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(pdf);
+  });
   r.get('/settings', (_req, res) => res.json({ trm: d.trm() }));
   r.put('/settings', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
     const { trm } = SettingsSchema.parse(req.body);

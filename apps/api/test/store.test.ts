@@ -6,6 +6,7 @@ import { openDatabase } from '../src/db/database';
 import { InMemoryLeadsRepository } from '../src/repositories/leadsRepository';
 import { hashPassword, signSession, verifySession } from '../src/services/auth';
 import { integritySignature, verifyWebhookSignature } from '../src/services/bold';
+import { groupByBrand } from '../src/services/ordersPdf';
 
 const ADMIN = { email: 'admin@bryball.co', passwordHash: hashPassword('clave-super-segura'), secret: 's'.repeat(40) };
 const BOLD = { apiKey: 'identity-key', secretKey: 'secret-key' };
@@ -414,6 +415,41 @@ describe('cuentas de clientes', () => {
     const app = makeApp();
     const adminCookie = (await login(app)).replace('bb_admin=', 'bb_cliente=');
     expect((await request(app).get('/api/account/me').set('Cookie', adminCookie)).status).toBe(401);
+  });
+});
+
+describe('exportar pedidos', () => {
+  it('agrupa las líneas por marca y descarga un PDF solo con sesión del panel', async () => {
+    const app = makeApp();
+    const cookie = await login(app);
+    const H = { Cookie: cookie, 'X-BryBall-Admin': '1' };
+    const jordan = (await request(app).post('/api/admin/products').set(H).send(product)).body.id;
+    const nike = (await request(app).post('/api/admin/products').set(H).send({ ...product, name: 'Air Max', brand: 'Nike' })).body.id;
+    const buyer = request.agent(app);
+    await buyer.post('/api/account/register').send({ name: 'Laura Gómez', email: 'laura@example.com', password: 'clave-larga-1' });
+    await buyer.post('/api/orders').send({ items: [{ productId: jordan, size: '9', qty: 1 }, { productId: nike, size: '9', qty: 2 }], customer });
+
+    expect((await request(app).get('/api/admin/orders/export.pdf')).status).toBe(401);
+    const pdf = await request(app).get('/api/admin/orders/export.pdf').set('Cookie', cookie).buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toMatch(/attachment; filename="pedidos-por-marca-\d{4}-\d{2}-\d{2}\.pdf"/);
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('un pedido con varias marcas aparece en cada marca, en orden alfabético', () => {
+    const base = { accessToken: 't', stockApplied: false, customerId: 1, customer, subtotalUSD: 0, totalUSD: 0, trm: 4000, amountCOP: 0, boldTxId: null, paymentMethod: null, updatedAt: '', paidAt: null };
+    const item = (brand: string, name: string) => ({ productId: 1, slug: 's', name, brand, size: 'M', qty: 1, unitUSD: 10, image: null });
+    const groups = groupByBrand([
+      { ...base, id: 'A', status: 'paid', createdAt: '2026-12-01T10:00:00Z', items: [item('Nike', 'Air'), item('adidas', 'Samba')] },
+      { ...base, id: 'B', status: 'pending', createdAt: '2026-12-02T10:00:00Z', items: [item('NIKE', 'Dunk')] },
+    ]);
+    expect(groups.map((g) => g.brand)).toEqual(['adidas', 'Nike']);
+    expect(groups[1]!.rows.map((r) => r.orderId)).toEqual(['B', 'A']);
   });
 });
 
