@@ -8,7 +8,6 @@ import { WhatsAppFab } from './components/WhatsAppFab';
 import { useReveal } from './hooks/useReveal';
 import { CartPage } from './pages/CartPage';
 import { HomePage } from './pages/HomePage';
-import { ImportPage } from './pages/ImportPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderPage } from './pages/OrderPage';
 import { ProductPage } from './pages/ProductPage';
@@ -51,7 +50,6 @@ export function App() {
               <Route path="producto/:slug" element={<ProductPage />} />
               <Route path="bolsa" element={<CartPage />} />
               <Route path="pedido/:id" element={<OrderPage />} />
-              <Route path="importar" element={<ImportPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route

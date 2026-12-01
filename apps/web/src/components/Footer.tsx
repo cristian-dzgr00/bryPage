@@ -21,9 +21,6 @@ export function Footer() {
           <p>Mándanos el enlace y te decimos cuánto cuesta traerlo de Estados Unidos.</p>
         </div>
         <div className="ftr-cta-btns">
-          <Link className="btn btn-red" to="/importar#cotizar">
-            Cotizar importación <Icon name="arrow" className="arrow" />
-          </Link>
           {wa && (
             <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" size={20} /> WhatsApp
@@ -47,14 +44,6 @@ export function Footer() {
             </Link>
           ))}
         </nav>
-
-        <div>
-          <h3>Importaciones</h3>
-          <Link to="/importar#cotizar">Cotizador</Link>
-          <Link to="/importar#como-funciona">Cómo funciona</Link>
-          <Link to="/importar#impuestos">Impuestos de importación</Link>
-          <Link to="/importar#preguntas">Preguntas frecuentes</Link>
-        </div>
 
         <div>
           <h3>Contacto</h3>

@@ -90,9 +90,6 @@ export function CartPage() {
           <Link className="btn btn-red" to="/tienda">
             Ir a la tienda
           </Link>
-          <Link className="btn btn-outline-dark" to="/importar">
-            Importar a pedido
-          </Link>
         </div>
       </div>
     );

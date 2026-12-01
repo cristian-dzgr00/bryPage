@@ -48,7 +48,7 @@ export type ProductInput = Omit<Product, 'id' | 'slug' | 'createdAt' | 'updatedA
 
 export interface ProductQuery {
   q?: string;
-  category?: string;
+  category?: string | string[];
   brand?: string;
   size?: string;
   min?: number;
@@ -75,9 +75,10 @@ export class ProductsRepository {
   listPublic(q: ProductQuery = {}): PublicProduct[] {
     const where = ['active = 1'];
     const params: (string | number)[] = [];
-    if (q.category) {
-      where.push('category = ?');
-      params.push(q.category);
+    const cats = (Array.isArray(q.category) ? q.category : q.category ? [q.category] : []).filter(Boolean);
+    if (cats.length) {
+      where.push(`category IN (${cats.map(() => '?').join(', ')})`);
+      params.push(...cats);
     }
     if (q.brand) {
       where.push('brand = ? COLLATE NOCASE');

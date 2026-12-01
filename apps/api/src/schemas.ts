@@ -69,7 +69,13 @@ export const ProductInputSchema = z.object({
 
 export const ProductQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
-  category: z.enum(categoryIds).optional(),
+  category: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
+    .pipe(z.array(z.enum(categoryIds)).max(categoryIds.length))
+    .optional(),
   brand: z.string().trim().max(60).optional(),
   size: z.string().trim().max(20).optional(),
   min: z.coerce.number().min(0).optional(),

@@ -64,7 +64,7 @@ export function Header() {
     <>
       <div className="topbar">
         <p>
-          Pagos seguros con Bold · <Link to="/importar">¿No lo encuentras? Lo importamos para ti</Link>
+          Pagos seguros con Bold
         </p>
       </div>
       <header className={`hdr ${scrolled ? 'is-scrolled' : ''}`}>
@@ -97,6 +97,10 @@ export function Header() {
                 {count}
               </span>
             </button>
+            <Link to="/admin" className="hdr-login">
+              <Icon name="user" size={18} />
+              <span>Iniciar sesión</span>
+            </Link>
             <button
               type="button"
               className="hdr-burger"
@@ -132,6 +136,9 @@ export function Header() {
               </Link>
             ))}
           </nav>
+          <Link to="/admin" className="btn btn-outline">
+            <Icon name="user" size={20} /> Iniciar sesión
+          </Link>
           {wa && (
             <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" size={20} /> Escribir por WhatsApp

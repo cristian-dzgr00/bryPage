@@ -26,7 +26,8 @@ export function ShopPage() {
     orden: params.get('orden') ?? 'new',
     q: params.get('q') ?? '',
   };
-  const title = f.q ? `Resultados para “${f.q}”` : f.categoria ? categoryLabel(f.categoria) : 'Tienda';
+  const cats = f.categoria ? f.categoria.split(',').filter(Boolean) : [];
+  const title = f.q ? `Resultados para “${f.q}”` : cats.length ? cats.map(categoryLabel).join(', ') : 'Tienda';
   usePageMeta(`${title} · BryBall Importaciones`);
 
   const res = useAsync(
@@ -41,8 +42,12 @@ export function ShopPage() {
     else next.delete(k);
     setParams(next, { replace: k === 'min' || k === 'max' });
   };
+  const toggleCat = (id: string) => {
+    const next = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id];
+    setF('categoria', STORE_CATEGORIES.map((c) => c.id).filter((c) => next.includes(c)).join(','));
+  };
   const clear = () => setParams(new URLSearchParams(f.q ? { q: f.q } : {}));
-  const active = (['categoria', 'marca', 'talla', 'min', 'max'] as const).filter((k) => f[k]);
+  const active = (['marca', 'talla', 'min', 'max'] as const).filter((k) => f[k]);
 
   useEffect(() => {
     document.body.style.overflow = filtersOpen ? 'hidden' : '';
@@ -75,7 +80,7 @@ export function ShopPage() {
         </div>
         <div className="shop-tools">
           <button type="button" className="btn btn-outline-dark filters-toggle" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen} aria-controls="filters">
-            <Icon name="filter" size={18} /> Filtros {active.length > 0 && <span className="badge">{active.length}</span>}
+            <Icon name="filter" size={18} /> Filtros {active.length + cats.length > 0 && <span className="badge">{active.length + cats.length}</span>}
           </button>
           <label className="sort">
             <span className="sr-only">Ordenar por</span>
@@ -90,20 +95,26 @@ export function ShopPage() {
         </div>
       </div>
 
-      {(active.length > 0 || f.q) && (
+      {(active.length + cats.length > 0 || f.q) && (
         <div className="chips" aria-label="Filtros activos">
           {f.q && (
             <button type="button" className="chip-x" onClick={() => setF('q', '')}>
               “{f.q}” <Icon name="close" size={14} />
             </button>
           )}
-          {active.map((k) => (
-            <button key={k} type="button" className="chip-x" onClick={() => setF(k, '')}>
-              {k === 'categoria' ? categoryLabel(f[k]) : k === 'min' ? `Desde USD ${f[k]}` : k === 'max' ? `Hasta USD ${f[k]}` : k === 'talla' ? `Talla ${f[k]}` : f[k]}
+          {cats.map((c) => (
+            <button key={c} type="button" className="chip-x" onClick={() => toggleCat(c)}>
+              {categoryLabel(c)}
               <Icon name="close" size={14} />
             </button>
           ))}
-          {active.length > 1 && (
+          {active.map((k) => (
+            <button key={k} type="button" className="chip-x" onClick={() => setF(k, '')}>
+              {k === 'min' ? `Desde USD ${f[k]}` : k === 'max' ? `Hasta USD ${f[k]}` : k === 'talla' ? `Talla ${f[k]}` : f[k]}
+              <Icon name="close" size={14} />
+            </button>
+          ))}
+          {active.length + cats.length > 1 && (
             <button type="button" className="link-btn" onClick={clear}>
               Limpiar todo
             </button>
@@ -122,11 +133,17 @@ export function ShopPage() {
 
           <fieldset>
             <legend>Categoría</legend>
-            <button type="button" className={`fopt ${!f.categoria ? 'on' : ''}`} onClick={() => setF('categoria', '')}>
+            <button type="button" className={`fopt fcheck ${!cats.length ? 'on' : ''}`} aria-pressed={!cats.length} onClick={() => setF('categoria', '')}>
               Todas
             </button>
             {STORE_CATEGORIES.map((c) => (
-              <button key={c.id} type="button" className={`fopt ${f.categoria === c.id ? 'on' : ''}`} onClick={() => setF('categoria', c.id)}>
+              <button
+                key={c.id}
+                type="button"
+                className={`fopt fcheck ${cats.includes(c.id) ? 'on' : ''}`}
+                aria-pressed={cats.includes(c.id)}
+                onClick={() => toggleCat(c.id)}
+              >
                 {c.label}
               </button>
             ))}
@@ -186,7 +203,7 @@ export function ShopPage() {
         <div className="shop-results">
           {res.status === 'loading' && <GridSkeleton n={8} />}
           {res.status === 'error' && <EmptyCatalog error />}
-          {res.status === 'ok' && (res.data.items.length ? <ProductGrid items={res.data.items} /> : <EmptyCatalog filtered={active.length > 0 || !!f.q} />)}
+          {res.status === 'ok' && (res.data.items.length ? <ProductGrid items={res.data.items} /> : <EmptyCatalog filtered={active.length + cats.length > 0 || !!f.q} />)}
         </div>
       </div>
     </div>

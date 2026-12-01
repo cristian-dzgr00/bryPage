@@ -100,6 +100,17 @@ describe('productos', () => {
     expect((await request(app).get(`/api/products/${created.body.slug}`)).status).toBe(404);
   });
 
+  it('filtra por varias categorías a la vez', async () => {
+    const send = (body: object) => request(app).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send(body);
+    await send(product);
+    await send({ ...product, name: 'Gorra', category: 'accesorios' });
+    await send({ ...product, name: 'Perfume', category: 'belleza' });
+    const two = await request(app).get('/api/products?category=sneakers,accesorios');
+    expect(two.body.items.map((p: { category: string }) => p.category).sort()).toEqual(['accesorios', 'sneakers']);
+    expect((await request(app).get('/api/products?category=belleza')).body.items).toHaveLength(1);
+    expect((await request(app).get('/api/products?category=sneakers,inventada')).status).toBe(400);
+  });
+
   it('valida los datos del producto', async () => {
     const res = await request(app).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send({ ...product, priceUSD: -1, sizes: [] });
     expect(res.status).toBe(400);

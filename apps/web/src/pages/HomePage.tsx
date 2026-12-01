@@ -5,10 +5,12 @@ import { SplitTitle } from '../components/fx';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { ProductCard } from '../components/store/ProductCard';
-import { STORES } from '../content/site';
+import { STORES, waLink } from '../content/site';
 import { useAsync } from '../hooks/useAsync';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { api } from '../lib/api';
+
+const quoteWa = waLink('Hola BryBall, quiero cotizar un producto de Estados Unidos.');
 
 const PERKS = [
   { icon: 'lock' as const, title: 'Pago seguro con Bold', text: 'Pagas en la pasarela de Bold; nosotros nunca vemos los datos de tu tarjeta.' },
@@ -46,9 +48,6 @@ export function HomePage() {
               <Link className="btn btn-red" to="/tienda">
                 Comprar ahora <Icon name="arrow" className="arrow" />
               </Link>
-              <Link className="btn btn-outline-dark" to="/importar">
-                Importar a pedido
-              </Link>
             </div>
           </div>
           <div className={`shero-visual ${heroPics.length ? 'has-pics' : ''}`}>
@@ -79,7 +78,7 @@ export function HomePage() {
             <ul key={k} aria-hidden={k === 1 || undefined}>
               {(brands ?? STORES).map((b) => (
                 <li key={b}>
-                  <Link to={brands ? `/tienda?marca=${encodeURIComponent(b)}` : '/importar'} tabIndex={k === 1 ? -1 : 0}>
+                  <Link to={brands ? `/tienda?marca=${encodeURIComponent(b)}` : '/tienda'} tabIndex={k === 1 ? -1 : 0}>
                     {b}
                   </Link>
                 </li>
@@ -153,9 +152,11 @@ export function HomePage() {
               </li>
             ))}
           </ol>
-          <Link className="btn btn-white" to="/importar#cotizar">
-            Cotizar mi producto <Icon name="arrow" className="arrow" />
-          </Link>
+          {quoteWa && (
+            <a className="btn btn-white" href={quoteWa} target="_blank" rel="noopener noreferrer">
+              Cotizar por WhatsApp <Icon name="arrow" className="arrow" />
+            </a>
+          )}
         </div>
       </section>
 
@@ -213,10 +214,10 @@ export function EmptyCatalog({ error = false, filtered = false }: { error?: bool
             ? 'Prueba quitando algún filtro.'
             : 'Estamos subiendo el catálogo. Mientras tanto, podemos traerte lo que quieras de Estados Unidos.'}
       </p>
-      {!filtered && (
-        <Link className="btn btn-red" to="/importar#cotizar">
-          Cotizar una importación
-        </Link>
+      {!filtered && quoteWa && (
+        <a className="btn btn-red" href={quoteWa} target="_blank" rel="noopener noreferrer">
+          Cotizar por WhatsApp
+        </a>
       )}
     </div>
   );
