@@ -1,8 +1,9 @@
-import type { Customer } from '@bryball/core';
+import { esCiudadDe, type Customer } from '@bryball/core';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
 import { BoldButton } from '../components/store/BoldButton';
+import { PlaceFields } from '../components/PlaceFields';
 import { ProductImage } from '../components/store/ProductImage';
 import { waLink } from '../content/site';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -13,14 +14,15 @@ import { useCart } from '../state/cart';
 import { useSite } from '../state/site';
 
 type Fields = Required<Customer>;
-const EMPTY: Fields = { name: '', email: '', phone: '', documentId: '', city: '', address: '', notes: '' };
+const EMPTY: Fields = { name: '', email: '', phone: '', documentId: '', department: '', city: '', address: '', notes: '' };
 
 function validate(f: Fields) {
   const e: Partial<Record<keyof Fields, string>> = {};
   if (f.name.trim().length < 3) e.name = 'Escribe tu nombre completo.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Escribe un correo válido.';
   if (!/^[0-9+\s()-]{7,20}$/.test(f.phone.trim())) e.phone = 'Escribe un celular válido.';
-  if (f.city.trim().length < 2) e.city = 'Escribe tu ciudad.';
+  if (!f.department) e.department = 'Elige el departamento.';
+  if (!esCiudadDe(f.department, f.city)) e.city = 'Elige la ciudad.';
   if (f.address.trim().length < 5) e.address = 'Escribe la dirección de entrega.';
   return e;
 }
@@ -48,7 +50,7 @@ export function CartPage() {
       name: p.name || customer.name,
       phone: p.phone || customer.phone,
       documentId: p.documentId || customer.documentId,
-      city: p.city || customer.city,
+      ...(p.department || !esCiudadDe(customer.department, customer.city) ? {} : { department: customer.department, city: customer.city }),
       address: p.address || customer.address,
     }));
   }, [customer]);
@@ -75,7 +77,7 @@ export function CartPage() {
     try {
       const res = await api.checkout(
         items.map((i) => ({ productId: i.productId, size: i.size, qty: i.qty })),
-        { ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim() },
+        { ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), address: f.address.trim() },
       );
       try {
         sessionStorage.setItem(`bryball.order.${res.order.id}`, res.token);
@@ -91,7 +93,14 @@ export function CartPage() {
       }
       // Se guardan los datos de entrega en la cuenta para la próxima compra
       api.account
-        .update({ name: f.name.trim(), phone: f.phone.trim(), documentId: f.documentId.trim(), city: f.city.trim(), address: f.address.trim() })
+        .update({
+          name: f.name.trim(),
+          phone: f.phone.trim(),
+          documentId: f.documentId.trim(),
+          department: f.department,
+          city: f.city,
+          address: f.address.trim(),
+        })
         .then(setCustomer)
         .catch(() => undefined);
     } catch (err) {
@@ -115,8 +124,8 @@ export function CartPage() {
         <Icon name="check" size={48} />
         <h1>Pedido registrado</h1>
         <p>
-          Tu pedido <strong>{registered.id}</strong> quedó guardado en tu cuenta como pendiente de pago. El pago en línea se está activando: escríbenos por WhatsApp y te
-          enviamos el enlace para pagar.
+          Tu pedido <strong>{registered.id}</strong> quedó guardado en tu cuenta como pendiente de pago. El pago en línea se está activando: escríbenos por
+          WhatsApp y te enviamos el enlace para pagar.
         </p>
         <div className="row-btns">
           {wa && (
@@ -193,7 +202,12 @@ export function CartPage() {
                       −
                     </button>
                     <span className="num">{i.qty}</span>
-                    <button type="button" aria-label="Agregar una unidad" disabled={i.qty >= i.maxStock || !!payment} onClick={() => setQty(i.productId, i.size, i.qty + 1)}>
+                    <button
+                      type="button"
+                      aria-label="Agregar una unidad"
+                      disabled={i.qty >= i.maxStock || !!payment}
+                      onClick={() => setQty(i.productId, i.size, i.qty + 1)}
+                    >
                       +
                     </button>
                   </div>
@@ -223,64 +237,75 @@ export function CartPage() {
               </div>
             </div>
           ) : (
-          <form className="card co-form" onSubmit={onSubmit} noValidate aria-labelledby="co-title">
-            <h2 id="co-title">Datos de entrega</h2>
-            <div className="co-grid">
-              {field('name', 'Nombre completo', { auto: 'name' })}
-              <div className="field">
-                <label htmlFor="co-email">Correo de tu cuenta</label>
-                <input id="co-email" type="email" value={f.email} readOnly />
+            <form className="card co-form" onSubmit={onSubmit} noValidate aria-labelledby="co-title">
+              <h2 id="co-title">Datos de entrega</h2>
+              <div className="co-grid">
+                {field('name', 'Nombre completo', { auto: 'name' })}
+                <div className="field">
+                  <label htmlFor="co-email">Correo de tu cuenta</label>
+                  <input id="co-email" type="email" value={f.email} readOnly />
+                </div>
+                {field('phone', 'Celular', { type: 'tel', auto: 'tel', mode: 'tel' })}
+                {field('documentId', 'Cédula', { required: false })}
+                <PlaceFields
+                  idPrefix="co"
+                  department={f.department}
+                  city={f.city}
+                  errors={{ department: errors.department, city: errors.city }}
+                  onChange={(department, city) => {
+                    setF((p) => ({ ...p, department, city }));
+                    setErrors((x) => ({ ...x, department: undefined, city: undefined }));
+                    setPayment(null);
+                  }}
+                />
+                {field('address', 'Dirección', { auto: 'street-address', wide: true })}
+                <div className="field wide">
+                  <label htmlFor="co-notes">Indicaciones para la entrega</label>
+                  <textarea id="co-notes" rows={2} maxLength={500} value={f.notes} onChange={set('notes')} />
+                </div>
               </div>
-              {field('phone', 'Celular', { type: 'tel', auto: 'tel', mode: 'tel' })}
-              {field('documentId', 'Cédula', { required: false })}
-              {field('city', 'Ciudad', { auto: 'address-level2' })}
-              {field('address', 'Dirección', { auto: 'street-address', wide: true })}
-              <div className="field wide">
-                <label htmlFor="co-notes">Indicaciones para la entrega</label>
-                <textarea id="co-notes" rows={2} maxLength={500} value={f.notes} onChange={set('notes')} />
-              </div>
-            </div>
 
-            {failure && (
-              <div className="notice bad" role="alert">
-                <Icon name="alert" size={20} />
-                <p>{failure}</p>
-              </div>
-            )}
+              {failure && (
+                <div className="notice bad" role="alert">
+                  <Icon name="alert" size={20} />
+                  <p>{failure}</p>
+                </div>
+              )}
 
-            <div className="pay-section">
-              <h3>Pago</h3>
-              <p className="muted">
-                {paymentsEnabled
-                  ? 'Pagas en pesos colombianos en la pasarela segura de Bold.'
-                  : 'El pago en línea se está activando. Al oprimir «Pagar pedido» tu pedido queda registrado y te enviamos el enlace de pago por WhatsApp.'}
-              </p>
-            </div>
-
-            {payment ? (
-              <div className="pay-ready">
-                <p>
-                  Pedido <strong>{payment.orderId}</strong> listo. Vas a pagar <strong className="num">{cop(payment.amount)}</strong> en la pasarela segura de Bold.
+              <div className="pay-section">
+                <h3>Pago</h3>
+                <p className="muted">
+                  {paymentsEnabled
+                    ? 'Pagas en pesos colombianos en la pasarela segura de Bold.'
+                    : 'El pago en línea se está activando. Al oprimir «Pagar pedido» tu pedido queda registrado y te enviamos el enlace de pago por WhatsApp.'}
                 </p>
-                <BoldButton payment={payment.p} customer={{ email: f.email.trim(), fullName: f.name.trim(), phone: f.phone.trim() }} />
-                <button type="button" className="link-btn" onClick={() => setPayment(null)}>
-                  Cambiar mis datos
-                </button>
               </div>
-            ) : (
-              <button type="submit" className="btn btn-red co-submit" disabled={status === 'sending'}>
-                {status === 'sending' ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" /> {paymentsEnabled ? 'Preparando el pago…' : 'Registrando tu pedido…'}
-                  </>
-                ) : (
-                  <>
-                    <Icon name="lock" size={18} /> Pagar pedido · {usd(subtotal)}
-                  </>
-                )}
-              </button>
-            )}
-          </form>
+
+              {payment ? (
+                <div className="pay-ready">
+                  <p>
+                    Pedido <strong>{payment.orderId}</strong> listo. Vas a pagar <strong className="num">{cop(payment.amount)}</strong> en la pasarela segura de
+                    Bold.
+                  </p>
+                  <BoldButton payment={payment.p} customer={{ email: f.email.trim(), fullName: f.name.trim(), phone: f.phone.trim() }} />
+                  <button type="button" className="link-btn" onClick={() => setPayment(null)}>
+                    Cambiar mis datos
+                  </button>
+                </div>
+              ) : (
+                <button type="submit" className="btn btn-red co-submit" disabled={status === 'sending'}>
+                  {status === 'sending' ? (
+                    <>
+                      <span className="spinner" aria-hidden="true" /> {paymentsEnabled ? 'Preparando el pago…' : 'Registrando tu pedido…'}
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="lock" size={18} /> Pagar pedido · {usd(subtotal)}
+                    </>
+                  )}
+                </button>
+              )}
+            </form>
           )}
         </div>
 

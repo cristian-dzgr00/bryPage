@@ -20,7 +20,7 @@ export function CustomersAdmin() {
   const list = useMemo(() => {
     const all = res.status === 'ok' ? res.data : [];
     const n = q.trim().toLowerCase();
-    return n ? all.filter((c) => `${c.name} ${c.email} ${c.phone} ${c.city}`.toLowerCase().includes(n)) : all;
+    return n ? all.filter((c) => `${c.name} ${c.email} ${c.phone} ${c.city} ${c.department}`.toLowerCase().includes(n)) : all;
   }, [res, q]);
 
   return (
@@ -62,7 +62,7 @@ export function CustomersAdmin() {
                   <small className="muted cust-email">{c.email}</small>
                 </span>
                 <span>{c.phone || <span className="muted">Sin celular</span>}</span>
-                <span className="muted">{c.city || '—'}</span>
+                <span className="muted">{[c.city, c.department].filter(Boolean).join(', ') || '—'}</span>
                 <span>
                   {c.ordersCount} {c.ordersCount === 1 ? 'pedido' : 'pedidos'}
                 </span>
@@ -100,7 +100,7 @@ function CustomerDetail({ c }: { c: CustomerSummary }) {
             </>
           )}
         </p>
-        <p>{c.address || c.city ? [c.address, c.city].filter(Boolean).join(', ') : <span className="muted">Sin dirección guardada</span>}</p>
+        <p>{c.address || c.city ? [c.address, c.city, c.department].filter(Boolean).join(', ') : <span className="muted">Sin dirección guardada</span>}</p>
         <p className="muted">
           Cliente desde el {fmt(c.createdAt)} · {c.paidCount} {c.paidCount === 1 ? 'compra pagada' : 'compras pagadas'} · {c.cartItems}{' '}
           {c.cartItems === 1 ? 'producto' : 'productos'} en la bolsa

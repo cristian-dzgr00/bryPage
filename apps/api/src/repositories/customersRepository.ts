@@ -7,6 +7,7 @@ interface Row {
   name: string;
   phone: string;
   document_id: string;
+  department: string;
   city: string;
   address: string;
   password_hash: string;
@@ -19,12 +20,13 @@ const toAccount = (r: Row): CustomerAccount => ({
   email: r.email,
   phone: r.phone,
   documentId: r.document_id,
+  department: r.department,
   city: r.city,
   address: r.address,
   createdAt: r.created_at,
 });
 
-export type ProfileInput = Pick<CustomerAccount, 'name' | 'phone' | 'documentId' | 'city' | 'address'>;
+export type ProfileInput = Pick<CustomerAccount, 'name' | 'phone' | 'documentId' | 'department' | 'city' | 'address'>;
 
 /** Cuentas de clientes y su bolsa guardada. */
 export class CustomersRepository {
@@ -55,8 +57,8 @@ export class CustomersRepository {
 
   updateProfile(id: number, p: ProfileInput): CustomerAccount | null {
     this.db
-      .prepare('UPDATE customers SET name = ?, phone = ?, document_id = ?, city = ?, address = ?, updated_at = ? WHERE id = ?')
-      .run(p.name, p.phone, p.documentId, p.city, p.address, new Date().toISOString(), id);
+      .prepare('UPDATE customers SET name = ?, phone = ?, document_id = ?, department = ?, city = ?, address = ?, updated_at = ? WHERE id = ?')
+      .run(p.name, p.phone, p.documentId, p.department, p.city, p.address, new Date().toISOString(), id);
     return this.byId(id);
   }
 

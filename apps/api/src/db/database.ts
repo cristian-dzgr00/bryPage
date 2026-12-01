@@ -103,6 +103,8 @@ const MIGRATIONS: string[] = [
     used_at TEXT,
     created_at TEXT NOT NULL
   );`,
+  // v6: departamento en los datos de entrega del cliente
+  `ALTER TABLE customers ADD COLUMN department TEXT NOT NULL DEFAULT '';`,
 ];
 
 /** Abre la base SQLite (archivo o ':memory:') y aplica las migraciones pendientes. */

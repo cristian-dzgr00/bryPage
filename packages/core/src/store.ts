@@ -85,6 +85,8 @@ export interface Customer {
   email: string;
   phone: string;
   documentId?: string;
+  /** Departamento de entrega (los pedidos anteriores pueden no tenerlo). */
+  department?: string;
   city: string;
   address: string;
   notes?: string;
@@ -112,6 +114,7 @@ export interface CustomerAccount {
   email: string;
   phone: string;
   documentId: string;
+  department: string;
   city: string;
   address: string;
   createdAt: string;

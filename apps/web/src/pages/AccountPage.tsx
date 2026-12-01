@@ -1,7 +1,8 @@
-import { ORDER_STATUS_LABEL } from '@bryball/core';
+import { esCiudadDe, ORDER_STATUS_LABEL } from '@bryball/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Icon } from '../components/Icon';
+import { PlaceFields } from '../components/PlaceFields';
 import { useAsync } from '../hooks/useAsync';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { api, ApiError } from '../lib/api';
@@ -17,7 +18,15 @@ export function AccountPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => setSaved(''), [customer?.id]);
+  const [place, setPlace] = useState({ department: '', city: '' });
+
+  useEffect(() => {
+    setSaved('');
+    // Solo se precarga si la ciudad guardada es de la lista (cuentas anteriores tenían ciudad libre)
+    setPlace(
+      customer && esCiudadDe(customer.department, customer.city) ? { department: customer.department, city: customer.city } : { department: '', city: '' },
+    );
+  }, [customer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status === 'checking') return <p className="wrap auth muted">Cargando…</p>;
   if (status === 'out' || !customer) return <Navigate to="/ingresar?volver=/cuenta" replace />;
@@ -30,9 +39,19 @@ export function AccountPage() {
     setSaved('');
     if (v('name').length < 3) return setError('Escribe tu nombre completo.');
     if (v('phone') && !/^[0-9+\s()-]{7,20}$/.test(v('phone'))) return setError('Escribe un celular válido.');
+    if (place.department && !place.city) return setError('Elige la ciudad.');
     setSaving(true);
     try {
-      setCustomer(await api.account.update({ name: v('name'), phone: v('phone'), documentId: v('documentId'), city: v('city'), address: v('address') }));
+      setCustomer(
+        await api.account.update({
+          name: v('name'),
+          phone: v('phone'),
+          documentId: v('documentId'),
+          department: place.department,
+          city: place.city,
+          address: v('address'),
+        }),
+      );
       setSaved('Datos guardados. Los usaremos para llenar tus próximos pedidos.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar.');
@@ -109,9 +128,14 @@ export function AccountPage() {
               <label htmlFor="ac-doc">Cédula</label>
               <input id="ac-doc" name="documentId" defaultValue={customer.documentId} maxLength={20} />
             </div>
-            <div className="field">
-              <label htmlFor="ac-city">Ciudad</label>
-              <input id="ac-city" name="city" defaultValue={customer.city} autoComplete="address-level2" maxLength={60} />
+            <div className="place-row">
+              <PlaceFields
+                idPrefix="ac"
+                department={place.department}
+                city={place.city}
+                required={false}
+                onChange={(department, city) => setPlace({ department, city })}
+              />
             </div>
             <div className="field">
               <label htmlFor="ac-address">Dirección</label>

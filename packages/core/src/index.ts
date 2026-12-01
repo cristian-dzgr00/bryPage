@@ -5,3 +5,4 @@ export * from './pricing';
 export * from './taxes';
 export * from './quote';
 export * from './store';
+export * from './colombia';

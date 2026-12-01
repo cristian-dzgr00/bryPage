@@ -52,7 +52,7 @@ export function OrdersAdmin() {
                       <a href={`mailto:${o.customer.email}`}>{o.customer.email}</a> · <a href={`https://wa.me/${o.customer.phone.replace(/\D/g, '').replace(/^3/, '573')}`} target="_blank" rel="noopener noreferrer">{o.customer.phone}</a>
                     </p>
                     <p>
-                      {o.customer.address}, {o.customer.city}
+                      {[o.customer.address, o.customer.city, o.customer.department].filter(Boolean).join(', ')}
                     </p>
                     {o.customer.notes && <p className="muted">“{o.customer.notes}”</p>}
                   </div>

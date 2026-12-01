@@ -57,7 +57,7 @@ async function login(app: ReturnType<typeof makeApp>) {
   return String(res.headers['set-cookie']![0]).split(';')[0]!;
 }
 
-const customer = { name: 'Laura Gómez', email: 'laura@example.com', phone: '3001234567', city: 'Villavicencio', address: 'Calle 1 # 2-3' };
+const customer = { name: 'Laura Gómez', email: 'laura@example.com', phone: '3001234567', department: 'Meta', city: 'Villavicencio', address: 'Calle 1 # 2-3' };
 
 describe('sesión de administrador', () => {
   it('firma y verifica tokens, y rechaza los alterados o vencidos', () => {
@@ -319,6 +319,13 @@ describe('pedidos y pagos con Bold', () => {
     expect((await who.get('/api/account/orders')).body).toHaveLength(1);
   });
 
+  it('exige un departamento de Colombia y una ciudad de ese departamento', async () => {
+    const send = (c: object) => buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer: { ...customer, ...c } });
+    expect((await send({ department: 'Meta', city: 'Medellín' })).status).toBe(400);
+    expect((await send({ department: 'Inventado', city: 'Villavicencio' })).status).toBe(400);
+    expect((await send({ department: 'Bogotá D.C.', city: 'Bogotá' })).status).toBe(201);
+  });
+
   it('rechaza tallas agotadas o cantidades mayores al stock', async () => {
     expect((await buyer.post('/api/orders').send({ items: [{ productId, size: '10', qty: 1 }], customer })).status).toBe(409);
     expect((await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 3 }], customer })).status).toBe(409);
@@ -370,8 +377,10 @@ describe('cuentas de clientes', () => {
     expect((await request(app).post('/api/account/register').send({ name: 'Ana', email: 'x@y.co', password: 'corta' })).status).toBe(400);
 
     expect((await a.get('/api/account/me')).body.name).toBe('Ana Ruiz');
-    const upd = await a.put('/api/account/me').send({ name: 'Ana María Ruiz', phone: '3001234567', city: 'Villavicencio', address: 'Calle 10 # 20-30', documentId: '' });
-    expect(upd.body.city).toBe('Villavicencio');
+    const upd = await a.put('/api/account/me').send({ name: 'Ana María Ruiz', phone: '3001234567', department: 'Meta', city: 'Villavicencio', address: 'Calle 10 # 20-30', documentId: '' });
+    expect(upd.body).toMatchObject({ department: 'Meta', city: 'Villavicencio' });
+    // La ciudad tiene que ser del departamento elegido
+    expect((await a.put('/api/account/me').send({ name: 'Ana María Ruiz', department: 'Antioquia', city: 'Villavicencio' })).status).toBe(400);
     await a.post('/api/account/logout');
     expect((await a.get('/api/account/me')).status).toBe(401);
 

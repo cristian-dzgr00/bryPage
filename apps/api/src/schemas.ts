@@ -1,4 +1,4 @@
-import { STORE_CATEGORIES, type StoreCategory } from '@bryball/core';
+import { esCiudadDe, STORE_CATEGORIES, type StoreCategory } from '@bryball/core';
 import { CATEGORIES, type Category } from '@bryball/core';
 import { z } from 'zod';
 
@@ -101,15 +101,18 @@ export const CheckoutSchema = z.object({
     .array(z.object({ productId: z.number().int().positive(), size: z.string().trim().min(1).max(20), qty: z.number().int().min(1).max(20) }))
     .min(1)
     .max(50),
-  customer: z.object({
-    name: z.string().trim().min(3).max(100),
-    email: z.email().max(120),
-    phone: z.string().trim().regex(/^[0-9+\s()-]{7,20}$/, 'Teléfono no válido'),
-    documentId: z.string().trim().max(20).optional().default(''),
-    city: z.string().trim().min(2).max(60),
-    address: z.string().trim().min(5).max(160),
-    notes: z.string().trim().max(500).optional().default(''),
-  }),
+  customer: z
+    .object({
+      name: z.string().trim().min(3).max(100),
+      email: z.email().max(120),
+      phone: z.string().trim().regex(/^[0-9+\s()-]{7,20}$/, 'Teléfono no válido'),
+      documentId: z.string().trim().max(20).optional().default(''),
+      department: z.string().trim().min(2).max(60),
+      city: z.string().trim().min(2).max(60),
+      address: z.string().trim().min(5).max(160),
+      notes: z.string().trim().max(500).optional().default(''),
+    })
+    .refine((c) => esCiudadDe(c.department, c.city), { message: 'Elige un departamento y una ciudad de la lista', path: ['city'] }),
 });
 
 export const LoginSchema = z.object({ email: z.email().max(120), password: z.string().min(1).max(200) });
@@ -137,9 +140,10 @@ export const ProfileSchema = z.object({
   name: z.string().trim().min(3).max(100),
   phone: z.union([z.literal(''), phone]).default(''),
   documentId: z.string().trim().max(20).default(''),
+  department: z.string().trim().max(60).default(''),
   city: z.string().trim().max(60).default(''),
   address: z.string().trim().max(160).default(''),
-});
+}).refine((p) => (!p.department && !p.city) || esCiudadDe(p.department, p.city), { message: 'Elige un departamento y una ciudad de la lista', path: ['city'] });
 export const CartSchema = z.object({
   items: z
     .array(z.object({ productId: z.number().int().positive(), size: z.string().trim().min(1).max(20), qty: z.number().int().min(1).max(20) }))

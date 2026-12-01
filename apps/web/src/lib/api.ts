@@ -102,7 +102,7 @@ export const api = {
       request<CustomerAccount>('/account/register', { method: 'POST', body: JSON.stringify(data) }),
     login: (email: string, password: string) => request<CustomerAccount>('/account/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
     logout: () => request<{ ok: true }>('/account/logout', { method: 'POST' }),
-    update: (data: Pick<CustomerAccount, 'name' | 'phone' | 'documentId' | 'city' | 'address'>) =>
+    update: (data: Pick<CustomerAccount, 'name' | 'phone' | 'documentId' | 'department' | 'city' | 'address'>) =>
       request<CustomerAccount>('/account/me', { method: 'PUT', body: JSON.stringify(data) }),
     cart: () => request<{ items: SavedCartItem[] }>('/account/cart'),
     saveCart: (items: CartLine[]) => request<{ items: SavedCartItem[] }>('/account/cart', { method: 'PUT', body: JSON.stringify({ items }) }),
