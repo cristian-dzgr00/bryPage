@@ -51,7 +51,7 @@ export function Header() {
   return (
     <>
       <div className="topbar">
-        <p>Pagos seguros con Bold</p>
+        <p>¡Haz tu pedido pagando solo el 50%!</p>
       </div>
       <header className={`hdr ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="hdr-in wrap">
