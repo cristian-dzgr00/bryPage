@@ -355,3 +355,8 @@
 @media (max-width: 900px) {
   .account-grid { grid-template-columns: 1fr; }
 }
+
+.pay-section { display: grid; gap: 4px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pay-section h3 { font-size: 17px; }
+.pay-section p { font-size: 14px; }
+.notfound p strong { color: var(--jet); }

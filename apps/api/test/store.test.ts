@@ -13,7 +13,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 
 let voucher: { status: string; transactionId?: string } | null = null;
 
-function makeApp() {
+function makeApp(opts: { withBold?: boolean } = {}) {
   return createApp({
     db: openDatabase(':memory:'),
     leads: new InMemoryLeadsRepository(),
@@ -23,7 +23,7 @@ function makeApp() {
     publicUrl: 'https://bryball.test',
     uploadsDir: '/tmp/bryball-test-uploads',
     admin: ADMIN,
-    bold: BOLD,
+    bold: opts.withBold === false ? null : BOLD,
     fetchVoucher: async () => voucher,
     sessionSecret: 'k'.repeat(40),
   });
@@ -213,6 +213,19 @@ describe('pedidos y pagos con Bold', () => {
     voucher = { status: 'APPROVED', transactionId: 'TX2' };
     await request(app).get(`/api/orders/${created.body.order.id}?t=${created.body.token}`);
     expect((await buyer.get('/api/account/cart')).body.items).toEqual([]);
+  });
+
+  it('sin pasarela configurada, el pedido queda registrado como pendiente de pago', async () => {
+    const plain = makeApp({ withBold: false });
+    const cookie = await login(plain);
+    const pid = (await request(plain).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send(product)).body.id;
+    const who = request.agent(plain);
+    await who.post('/api/account/register').send({ name: 'Laura Gómez', email: 'laura@example.com', password: 'clave-larga-1' });
+    const res = await who.post('/api/orders').send({ items: [{ productId: pid, size: '9', qty: 1 }], customer });
+    expect(res.status).toBe(201);
+    expect(res.body.payment).toBeNull();
+    expect(res.body.order.status).toBe('pending');
+    expect((await who.get('/api/account/orders')).body).toHaveLength(1);
   });
 
   it('rechaza tallas agotadas o cantidades mayores al stock', async () => {

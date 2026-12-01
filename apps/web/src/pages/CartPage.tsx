@@ -28,13 +28,14 @@ function validate(f: Fields) {
 /** Bolsa + datos de entrega + pago con Bold. */
 export function CartPage() {
   usePageMeta('Tu bolsa · BryBall');
-  const { items, subtotal, setQty, remove } = useCart();
+  const { items, subtotal, setQty, remove, clear } = useCart();
   const { trm, paymentsEnabled } = useSite();
   const [f, setF] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
   const [status, setStatus] = useState<'idle' | 'sending'>('idle');
   const [payment, setPayment] = useState<{ p: BoldPayment; orderId: string; amount: number } | null>(null);
   const [failure, setFailure] = useState('');
+  const [registered, setRegistered] = useState<{ id: string; token: string } | null>(null);
   const sending = useRef(false);
   const { status: session, customer, setCustomer } = useAccount();
 
@@ -81,7 +82,13 @@ export function CartPage() {
       } catch {
         /* nada */
       }
-      setPayment({ p: res.payment, orderId: res.order.id, amount: res.payment.amount });
+      if (res.payment) setPayment({ p: res.payment, orderId: res.order.id, amount: res.payment.amount });
+      else {
+        // Pasarela aún sin configurar: el pedido queda registrado en la cuenta como pendiente de pago
+        setRegistered({ id: res.order.id, token: res.token });
+        clear();
+        window.scrollTo({ top: 0 });
+      }
       // Se guardan los datos de entrega en la cuenta para la próxima compra
       api.account
         .update({ name: f.name.trim(), phone: f.phone.trim(), documentId: f.documentId.trim(), city: f.city.trim(), address: f.address.trim() })
@@ -101,6 +108,30 @@ export function CartPage() {
     }
   }
 
+  if (registered) {
+    const wa = waLink(`Hola BryBall, acabo de hacer el pedido ${registered.id} en la tienda y quiero pagarlo.`);
+    return (
+      <div className="wrap notfound">
+        <Icon name="check" size={48} />
+        <h1>Pedido registrado</h1>
+        <p>
+          Tu pedido <strong>{registered.id}</strong> quedó guardado en tu cuenta como pendiente de pago. El pago en línea se está activando: escríbenos por WhatsApp y te
+          enviamos el enlace para pagar.
+        </p>
+        <div className="row-btns">
+          {wa && (
+            <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">
+              <Icon name="whatsapp" size={20} /> Escribir por WhatsApp
+            </a>
+          )}
+          <Link className="btn btn-outline-dark" to="/cuenta">
+            Ver mis pedidos
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!items.length) {
     return (
       <div className="wrap notfound">
@@ -115,10 +146,6 @@ export function CartPage() {
       </div>
     );
   }
-
-  const waOrder = waLink(
-    ['Hola BryBall, quiero comprar:', ...items.map((i) => `• ${i.brand} ${i.name} — talla ${i.size} × ${i.qty} (${usd(i.priceUSD * i.qty)})`), `Subtotal: ${usd(subtotal)}`].join('\n'),
-  );
 
   const field = (k: keyof Fields, label: string, opts: { type?: string; auto?: string; required?: boolean; wide?: boolean; mode?: 'tel' | 'email' } = {}) => (
     <div className={`field ${opts.wide ? 'wide' : ''} ${errors[k] ? 'has-error' : ''}`}>
@@ -221,20 +248,16 @@ export function CartPage() {
               </div>
             )}
 
-            {!paymentsEnabled ? (
-              <div className="notice warn">
-                <Icon name="alert" size={20} />
-                <div>
-                  <strong>El pago en línea se está activando.</strong>
-                  <p>Mientras tanto, haz tu pedido por WhatsApp y te enviamos el link de pago.</p>
-                  {waOrder && (
-                    <a className="btn btn-wa" href={waOrder} target="_blank" rel="noopener noreferrer">
-                      <Icon name="whatsapp" size={20} /> Pedir por WhatsApp
-                    </a>
-                  )}
-                </div>
-              </div>
-            ) : payment ? (
+            <div className="pay-section">
+              <h3>Pago</h3>
+              <p className="muted">
+                {paymentsEnabled
+                  ? 'Pagas en pesos colombianos en la pasarela segura de Bold.'
+                  : 'El pago en línea se está activando. Al oprimir «Pagar pedido» tu pedido queda registrado y te enviamos el enlace de pago por WhatsApp.'}
+              </p>
+            </div>
+
+            {payment ? (
               <div className="pay-ready">
                 <p>
                   Pedido <strong>{payment.orderId}</strong> listo. Vas a pagar <strong className="num">{cop(payment.amount)}</strong> en la pasarela segura de Bold.
@@ -248,11 +271,11 @@ export function CartPage() {
               <button type="submit" className="btn btn-red co-submit" disabled={status === 'sending'}>
                 {status === 'sending' ? (
                   <>
-                    <span className="spinner" aria-hidden="true" /> Preparando el pago…
+                    <span className="spinner" aria-hidden="true" /> {paymentsEnabled ? 'Preparando el pago…' : 'Registrando tu pedido…'}
                   </>
                 ) : (
                   <>
-                    <Icon name="lock" size={18} /> Continuar al pago
+                    <Icon name="lock" size={18} /> Pagar pedido · {usd(subtotal)}
                   </>
                 )}
               </button>

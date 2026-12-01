@@ -93,7 +93,7 @@ export const api = {
   categories: () => request<Subcategory[]>('/categories'),
 
   checkout: (items: CartLine[], customer: Customer) =>
-    request<{ order: PublicOrder; token: string; payment: BoldPayment }>('/orders', { method: 'POST', body: JSON.stringify({ items, customer }) }),
+    request<{ order: PublicOrder; token: string; payment: BoldPayment | null }>('/orders', { method: 'POST', body: JSON.stringify({ items, customer }) }),
   order: (id: string, token: string) => request<PublicOrder>(`/orders/${encodeURIComponent(id)}${qs({ t: token })}`),
 
   account: {

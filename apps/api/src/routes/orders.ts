@@ -28,10 +28,6 @@ export function ordersRouter(d: OrdersRouterDeps): Router {
   const r = Router();
 
   r.post('/', (req, res) => {
-    if (!d.bold) {
-      res.status(503).json({ error: 'payments_disabled', message: 'El pago en línea todavía no está activo. Escríbenos por WhatsApp para comprar.' });
-      return;
-    }
     // Toda compra queda asociada a una cuenta de cliente
     const cid = customerId(req, d.customerKey);
     const account = cid ? d.customers.byId(cid) : null;
@@ -43,6 +39,11 @@ export function ordersRouter(d: OrdersRouterDeps): Router {
     try {
       const order = d.service.create(items, { ...customer, email: account.email }, d.trm(), account.id);
       const amount = order.amountCOP;
+      // Sin pasarela configurada el pedido queda registrado como pendiente de pago (se cobra por otro medio)
+      if (!d.bold) {
+        res.status(201).json({ order: publicOrder(order), token: order.accessToken, payment: null });
+        return;
+      }
       res.status(201).json({
         order: publicOrder(order),
         token: order.accessToken,
