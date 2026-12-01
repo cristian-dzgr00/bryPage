@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { CategoryError } from '../repositories/subcategoriesRepository';
 
 export const notFound: RequestHandler = (_req, res) => {
   res.status(404).json({ error: 'not_found', message: 'Ruta no encontrada' });
@@ -12,6 +13,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       message: 'Revisa los datos enviados',
       issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
     });
+    return;
+  }
+  if (err instanceof CategoryError) {
+    res.status(err.status).json({ error: err.code, message: err.message });
     return;
   }
   if (err?.name === 'MulterError') {

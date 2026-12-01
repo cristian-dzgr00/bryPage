@@ -54,6 +54,19 @@
 .switch input:checked + .switch-ui::after { transform: translateX(18px); }
 .switch input:focus-visible + .switch-ui { outline: 3px solid var(--red); outline-offset: 2px; }
 
+/* Categorías */
+.cat-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.cat-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--white); font-weight: 700; font-size: 14px; cursor: pointer; }
+.cat-tabs button span { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--gray-1); font-size: 12px; }
+.cat-tabs button.on { background: var(--jet); border-color: var(--jet); color: var(--white); }
+.cat-tabs button.on span { background: var(--red); }
+.cat-add, .cat-edit { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.cat-add input, .cat-edit input { flex: 1 1 220px; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cat-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.cat-list li strong { display: block; }
+.cat-list li small { font-size: 13px; }
+
 /* Pedidos */
 .orders { display: grid; gap: 10px; }
 .order-row { overflow: hidden; }
@@ -77,7 +90,7 @@
   .admin { grid-template-columns: 1fr; }
   .admin-side { position: sticky; z-index: 10; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 14px; }
   .admin-side { justify-content: space-between; }
-  .admin-side nav { order: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 0 100%; gap: 6px; }
+  .admin-side nav { order: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 0 100%; gap: 6px; }
   .admin-side nav a { justify-content: center; padding: 10px 8px; white-space: nowrap; font-size: 14px; gap: 6px; }
   .admin-user { margin: 0; padding: 0; background: none; display: flex; align-items: center; }
   .admin-user span, .admin-user a { display: none; }

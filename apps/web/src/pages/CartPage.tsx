@@ -1,5 +1,5 @@
 import type { Customer } from '@bryball/core';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
 import { BoldButton } from '../components/store/BoldButton';
@@ -8,6 +8,7 @@ import { waLink } from '../content/site';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { api, ApiError, type BoldPayment } from '../lib/api';
 import { cop, usd } from '../lib/format';
+import { useAccount } from '../state/account';
 import { useCart } from '../state/cart';
 import { useSite } from '../state/site';
 
@@ -35,6 +36,21 @@ export function CartPage() {
   const [payment, setPayment] = useState<{ p: BoldPayment; orderId: string; amount: number } | null>(null);
   const [failure, setFailure] = useState('');
   const sending = useRef(false);
+  const { status: session, customer, setCustomer } = useAccount();
+
+  // Con sesión iniciada, los datos de entrega se llenan desde la cuenta
+  useEffect(() => {
+    if (!customer) return;
+    setF((p) => ({
+      ...p,
+      email: customer.email,
+      name: p.name || customer.name,
+      phone: p.phone || customer.phone,
+      documentId: p.documentId || customer.documentId,
+      city: p.city || customer.city,
+      address: p.address || customer.address,
+    }));
+  }, [customer]);
 
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => {
     setF((p) => ({ ...p, [k]: e.target.value }));
@@ -66,6 +82,11 @@ export function CartPage() {
         /* nada */
       }
       setPayment({ p: res.payment, orderId: res.order.id, amount: res.payment.amount });
+      // Se guardan los datos de entrega en la cuenta para la próxima compra
+      api.account
+        .update({ name: f.name.trim(), phone: f.phone.trim(), documentId: f.documentId.trim(), city: f.city.trim(), address: f.address.trim() })
+        .then(setCustomer)
+        .catch(() => undefined);
     } catch (err) {
       setFailure(
         err instanceof ApiError
@@ -160,11 +181,29 @@ export function CartPage() {
             ))}
           </ul>
 
+          {session !== 'in' ? (
+            <div className="card co-form login-gate">
+              <Icon name="user" size={30} />
+              <h2>Inicia sesión para pagar</h2>
+              <p className="muted">Tu compra queda guardada en tu cuenta y ahí puedes ver el estado de tus pedidos. Tu bolsa no se pierde.</p>
+              <div className="row-btns">
+                <Link className="btn btn-red" to="/ingresar?volver=/bolsa">
+                  Iniciar sesión
+                </Link>
+                <Link className="btn btn-outline-dark" to="/ingresar?modo=registro&volver=/bolsa">
+                  Crear cuenta
+                </Link>
+              </div>
+            </div>
+          ) : (
           <form className="card co-form" onSubmit={onSubmit} noValidate aria-labelledby="co-title">
             <h2 id="co-title">Datos de entrega</h2>
             <div className="co-grid">
               {field('name', 'Nombre completo', { auto: 'name' })}
-              {field('email', 'Correo', { type: 'email', auto: 'email', mode: 'email' })}
+              <div className="field">
+                <label htmlFor="co-email">Correo de tu cuenta</label>
+                <input id="co-email" type="email" value={f.email} readOnly />
+              </div>
               {field('phone', 'Celular', { type: 'tel', auto: 'tel', mode: 'tel' })}
               {field('documentId', 'Cédula', { required: false })}
               {field('city', 'Ciudad', { auto: 'address-level2' })}
@@ -219,6 +258,7 @@ export function CartPage() {
               </button>
             )}
           </form>
+          )}
         </div>
 
         <aside className="card summary" aria-label="Resumen del pedido">

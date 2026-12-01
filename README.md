@@ -9,12 +9,13 @@ El diseño original de la tienda (Claude Design) está en `project/Main.dc.html`
 | Ruta | Página |
 |---|---|
 | `/` | Inicio: hero, marcas, categorías, nuevos ingresos, importaciones, beneficios |
-| `/tienda` | Catálogo con filtros (categoría, marca, talla, precio, búsqueda y orden) en la URL |
+| `/tienda` | Catálogo con filtros (producto, categoría, marca, talla, precio, búsqueda y orden) en la URL |
 | `/producto/:slug` | Detalle con galería, tallas con stock y productos relacionados |
-| `/bolsa` | Bolsa, datos de entrega y botón de pago de Bold |
+| `/bolsa` | Bolsa, datos de entrega y botón de pago de Bold (para pagar hay que iniciar sesión) |
+| `/ingresar` | Inicio de sesión y registro de clientes |
+| `/cuenta` | Cuenta del cliente: sus pedidos y sus datos de entrega |
 | `/pedido/:id` | Estado del pedido al volver de Bold (se confirma con la API de Bold) |
-| `/importar` | Landing de importaciones: cotizador, proceso, impuestos y preguntas |
-| `/admin` | Panel: productos con fotos, tallas y stock; pedidos; TRM |
+| `/admin` | Panel del administrador (aparte de las cuentas de clientes): productos con fotos, tallas y stock; categorías por tipo de producto; pedidos; TRM |
 
 ## Arquitectura
 
@@ -36,6 +37,8 @@ bryPage/
 ```
 
 ## Seguridad
+
+- Cuentas de clientes: contraseñas con scrypt, sesión en cookie HttpOnly `bb_cliente` (SameSite=Lax, 30 días) firmada con una clave distinta a la del panel. La bolsa se guarda en la cuenta y cada pedido queda asociado al cliente.
 
 - **Precios y stock se calculan en el servidor**: el navegador solo envía producto, talla y cantidad.
 - **Firma de integridad de Bold** (SHA-256 de `orderId + monto + moneda + llave secreta`) generada solo en el servidor.

@@ -167,6 +167,10 @@
 .price-form .btn { min-height: 42px; flex: 1 0 100%; }
 .fopt.fcheck::before { border-radius: 4px; background: var(--white) center / 10px no-repeat; }
 .fopt.fcheck.on::before { border: 1.5px solid var(--red); background-color: var(--red); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.fgroup { display: grid; }
+.fgroup + .fgroup { margin-top: 8px; }
+.fgroup-title { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 4px 0; }
+.fcount { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
 .filters-scrim { display: none; }
 
 /* ── Detalle de producto ────────────────── */
@@ -316,4 +320,38 @@
    se pausa al pasar el mouse o al enfocarla con el teclado. */
 @media (prefers-reduced-motion: reduce) {
   .brandbar .brandbar-track { animation-duration: 34s !important; animation-iteration-count: infinite !important; }
+}
+
+/* ── Cuentas de clientes ────────────────── */
+.auth { display: grid; place-items: center; padding: 48px var(--pad) 80px; }
+.auth-card { width: min(460px, 100%); display: grid; gap: 14px; padding: clamp(22px, 4vw, 36px); }
+.auth-card h1 { font-size: clamp(26px, 3vw, 34px); letter-spacing: -0.03em; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--gray-1); }
+.auth-tabs button { min-height: 42px; border: 0; border-radius: 999px; background: none; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--gray-8); }
+.auth-tabs button.on { background: var(--jet); color: var(--white); }
+.auth-form { display: grid; gap: 14px; }
+.auth-form .btn { width: 100%; }
+.auth-switch { text-align: center; font-size: 14px; color: var(--muted); }
+.auth-back { font-size: 14px; }
+.login-gate { justify-items: start; }
+.login-gate svg { color: var(--red); }
+.hdr-login.is-checking { visibility: hidden; }
+.account { padding: 28px var(--pad) 80px; max-width: calc(var(--max) + 2 * var(--pad)); }
+.account-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 28px; }
+.account-head h1 { font-size: clamp(30px, 3.6vw, 46px); letter-spacing: -0.03em; }
+.account-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
+.account-grid h2 { font-size: 20px; margin-bottom: 14px; }
+.account-empty { display: grid; justify-items: start; gap: 12px; padding: 24px; }
+.my-orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.my-orders li { display: grid; gap: 10px; padding: 18px 20px; }
+.my-order-top, .my-order-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.my-order-top strong, .my-order-top small { display: block; }
+.my-orders .order-id { font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+.my-orders .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--gray-1); }
+.my-orders .pill.st-paid { background: #dcf3e4; color: #11753a; }
+.my-orders .pill.st-pending { background: #fff6e0; color: #7a5300; }
+.my-orders .pill.st-rejected, .my-orders .pill.st-failed, .my-orders .pill.st-voided { background: #fde3e6; color: var(--red); }
+.ftr-admin { opacity: 0.6; font-size: 13px; }
+@media (max-width: 900px) {
+  .account-grid { grid-template-columns: 1fr; }
 }

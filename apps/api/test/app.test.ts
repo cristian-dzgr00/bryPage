@@ -15,6 +15,7 @@ const app = createApp({
   uploadsDir: '/tmp/bryball-test-uploads',
   admin: null,
   bold: null,
+    sessionSecret: 'k'.repeat(40),
 });
 
 const input = {

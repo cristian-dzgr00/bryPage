@@ -69,6 +69,9 @@ export function Footer() {
         <span className="ftr-pay">
           <Icon name="lock" size={16} /> Pagos procesados por Bold
         </span>
+        <Link to="/admin" className="ftr-admin" rel="nofollow">
+          Administrador
+        </Link>
       </div>
     </footer>
   );

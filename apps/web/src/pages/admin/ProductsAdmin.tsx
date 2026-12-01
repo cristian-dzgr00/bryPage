@@ -1,6 +1,6 @@
 import { categoryLabel, type Product } from '@bryball/core';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { useAsync } from '../../hooks/useAsync';
 import { api } from '../../lib/api';
@@ -9,6 +9,7 @@ import { usd } from '../../lib/format';
 export function ProductsAdmin() {
   const res = useAsync(() => api.admin.products(), []);
   const [q, setQ] = useState('');
+  const saved = (useLocation().state as { saved?: string } | null)?.saved;
   const list = useMemo(() => {
     const all = res.status === 'ok' ? res.data : [];
     const n = q.trim().toLowerCase();
@@ -27,6 +28,13 @@ export function ProductsAdmin() {
           <Icon name="plus" size={18} /> Nuevo producto
         </Link>
       </div>
+
+      {saved && (
+        <div className="notice ok" role="status">
+          <Icon name="check" size={20} />
+          <p>{saved === 'published' ? 'Producto publicado: ya aparece en la tienda.' : 'Cambios guardados.'}</p>
+        </div>
+      )}
 
       <div className="admin-toolbar">
         <label className="admin-search">
@@ -54,7 +62,7 @@ export function ProductsAdmin() {
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Categoría</th>
+                <th>Tipo / categoría</th>
                 <th>Precio</th>
                 <th>Stock</th>
                 <th>Estado</th>
@@ -73,7 +81,10 @@ export function ProductsAdmin() {
                       </div>
                     </div>
                   </td>
-                  <td data-l="Categoría">{categoryLabel(p.category)}</td>
+                  <td data-l="Producto / categoría">
+                    {categoryLabel(p.category)}
+                    {p.subcategory && <small className="muted"> · {p.subcategory}</small>}
+                  </td>
                   <td data-l="Precio" className="num">
                     {usd(p.priceUSD)}
                   </td>

@@ -1,4 +1,4 @@
-import { STORE_CATEGORIES, type StoreCategory } from '@bryball/core';
+import { STORE_CATEGORIES, type StoreCategory, type Subcategory } from '@bryball/core';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Icon } from '../../components/Icon';
@@ -14,6 +14,7 @@ const EMPTY: ProductForm = {
   name: '',
   brand: '',
   category: 'sneakers',
+  subcategoryId: null,
   description: '',
   priceUSD: 0,
   compareAtUSD: null,
@@ -37,9 +38,14 @@ export function ProductEditor() {
   const [error, setError] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [brands, setBrands] = useState<string[]>([]);
+  const [subs, setSubs] = useState<Subcategory[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    api.admin
+      .categories()
+      .then(setSubs)
+      .catch(() => undefined);
     api.admin
       .products()
       .then((all) => setBrands([...new Set(all.map((p) => p.brand))].sort()))
@@ -48,7 +54,7 @@ export function ProductEditor() {
     api.admin
       .product(editing)
       .then((p) => {
-        const { id: _i, slug: _s, createdAt: _c, updatedAt: _u, ...rest } = p;
+        const { id: _i, slug: _s, subcategory: _sub, createdAt: _c, updatedAt: _u, ...rest } = p;
         setF(rest);
         setColors(p.colors.join(', '));
       })
@@ -116,7 +122,7 @@ export function ProductEditor() {
     setSaving(true);
     try {
       await api.admin.saveProduct(data, editing);
-      nav('/admin');
+      nav('/admin', { state: { saved: data.active && !editing ? 'published' : 'saved' } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar.');
     } finally {
@@ -138,6 +144,8 @@ export function ProductEditor() {
     }
   };
 
+  const typeSubs = subs.filter((s) => s.type === f.category);
+
   if (loading) return <p className="muted">Cargando producto…</p>;
 
   return (
@@ -156,7 +164,7 @@ export function ProductEditor() {
             </button>
           )}
           <button type="submit" className="btn btn-dark" disabled={saving || uploading}>
-            {saving ? 'Guardando…' : 'Guardar'}
+            {saving ? 'Guardando…' : editing ? 'Guardar cambios' : f.active ? 'Publicar en la tienda' : 'Guardar como oculto'}
           </button>
         </div>
       </div>
@@ -186,15 +194,40 @@ export function ProductEditor() {
                   ))}
                 </datalist>
               </div>
+            </div>
+            <div className="ed-row">
               <div className="field">
-                <label htmlFor="ed-cat">Categoría *</label>
-                <select id="ed-cat" value={f.category} onChange={(e) => set('category', e.target.value as StoreCategory)}>
+                <label htmlFor="ed-cat">Tipo de producto *</label>
+                <select
+                  id="ed-cat"
+                  value={f.category}
+                  onChange={(e) => setF((p) => ({ ...p, category: e.target.value as StoreCategory, subcategoryId: null }))}
+                >
                   {STORE_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="field">
+                <label htmlFor="ed-sub">Categoría</label>
+                <select
+                  id="ed-sub"
+                  value={f.subcategoryId ?? ''}
+                  onChange={(e) => set('subcategoryId', e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">Sin categoría</option>
+                  {typeSubs.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  {typeSubs.length ? '' : 'Este tipo aún no tiene categorías. '}
+                  <Link to="/admin/categorias">Administrar categorías</Link>
+                </small>
               </div>
             </div>
             <div className="field">

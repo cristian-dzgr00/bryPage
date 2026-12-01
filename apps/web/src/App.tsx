@@ -6,12 +6,15 @@ import { ScrollManager } from './components/ScrollManager';
 import { CartDrawer } from './components/store/CartDrawer';
 import { WhatsAppFab } from './components/WhatsAppFab';
 import { useReveal } from './hooks/useReveal';
+import { AccountPage } from './pages/AccountPage';
 import { CartPage } from './pages/CartPage';
+import { LoginPage } from './pages/LoginPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderPage } from './pages/OrderPage';
 import { ProductPage } from './pages/ProductPage';
 import { ShopPage } from './pages/ShopPage';
+import { AccountProvider } from './state/account';
 import { CartProvider } from './state/cart';
 import { SiteProvider } from './state/site';
 import './styles/store.css';
@@ -41,27 +44,31 @@ export function App() {
   return (
     <BrowserRouter>
       <SiteProvider>
-        <CartProvider>
-          <ScrollManager />
-          <Routes>
-            <Route element={<StoreLayout />}>
-              <Route index element={<HomePage />} />
-              <Route path="tienda" element={<ShopPage />} />
-              <Route path="producto/:slug" element={<ProductPage />} />
-              <Route path="bolsa" element={<CartPage />} />
-              <Route path="pedido/:id" element={<OrderPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-            <Route
-              path="admin/*"
-              element={
-                <Suspense fallback={<div className="admin-loading">Cargando panel…</div>}>
-                  <AdminApp />
-                </Suspense>
-              }
-            />
-          </Routes>
-        </CartProvider>
+        <AccountProvider>
+          <CartProvider>
+            <ScrollManager />
+            <Routes>
+              <Route element={<StoreLayout />}>
+                <Route index element={<HomePage />} />
+                <Route path="tienda" element={<ShopPage />} />
+                <Route path="producto/:slug" element={<ProductPage />} />
+                <Route path="bolsa" element={<CartPage />} />
+                <Route path="pedido/:id" element={<OrderPage />} />
+                <Route path="ingresar" element={<LoginPage />} />
+                <Route path="cuenta" element={<AccountPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+              <Route
+                path="admin/*"
+                element={
+                  <Suspense fallback={<div className="admin-loading">Cargando panel…</div>}>
+                    <AdminApp />
+                  </Suspense>
+                }
+              />
+            </Routes>
+          </CartProvider>
+        </AccountProvider>
       </SiteProvider>
     </BrowserRouter>
   );

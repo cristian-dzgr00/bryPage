@@ -23,8 +23,8 @@ export const safeEqual = (a: string, b: string): boolean => {
 };
 
 /** Token de sesión firmado con HMAC: base64url(payload).firma */
-export function signSession(email: string, secret: string, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ sub: email, exp: now + TOKEN_TTL_MS })).toString('base64url');
+export function signSession(email: string, secret: string, now = Date.now(), ttlMs = TOKEN_TTL_MS): string {
+  const payload = Buffer.from(JSON.stringify({ sub: email, exp: now + ttlMs })).toString('base64url');
   const sig = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }

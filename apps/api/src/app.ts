@@ -8,7 +8,11 @@ import { errorHandler, notFound } from './middleware/errorHandler';
 import { rateLimit } from './middleware/rateLimit';
 import type { LeadsRepository } from './repositories/leadsRepository';
 import { OrdersRepository, SettingsRepository } from './repositories/ordersRepository';
+import { CustomersRepository } from './repositories/customersRepository';
+import { SubcategoriesRepository } from './repositories/subcategoriesRepository';
 import { ProductsRepository } from './repositories/productsRepository';
+import { customerKey } from './middleware/customer';
+import { accountRouter } from './routes/account';
 import { adminRouter } from './routes/admin';
 import { configRouter } from './routes/config';
 import { leadsRouter } from './routes/leads';
@@ -29,6 +33,8 @@ export interface AppDeps {
   publicUrl: string;
   uploadsDir: string;
   admin: AdminAuth | null;
+  /** Secreto para firmar las sesiones de clientes. */
+  sessionSecret: string;
   bold: BoldConfig | null;
   boldTestMode?: boolean;
   /** Permite sustituir la consulta a Bold en pruebas. */
@@ -45,6 +51,9 @@ export function createApp(deps: AppDeps): Express {
   app.set('trust proxy', 1);
 
   const products = new ProductsRepository(deps.db);
+  const subcategories = new SubcategoriesRepository(deps.db);
+  const customers = new CustomersRepository(deps.db);
+  const ckey = customerKey(deps.sessionSecret);
   const orders = new OrdersRepository(deps.db);
   const settings = new SettingsRepository(deps.db);
   const service = new OrdersService(deps.db, products, orders);
@@ -74,7 +83,7 @@ export function createApp(deps: AppDeps): Express {
 
   // El webhook necesita el cuerpo crudo para verificar la firma: va antes del parser JSON
   app.use('/api/payments', rateLimit({ windowMs: 60_000, max: 120 }), paymentsRouter(deps.db, deps.bold, service, !!deps.boldTestMode));
-  app.use('/api/admin', adminRouter({ auth: deps.admin, products, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
+  app.use('/api/admin', adminRouter({ auth: deps.admin, products, subcategories, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
 
   app.use(express.json({ limit: '32kb' }));
   app.use('/uploads', express.static(resolve(deps.uploadsDir), { maxAge: '30d', immutable: true, index: false, fallthrough: false }));
@@ -83,6 +92,11 @@ export function createApp(deps: AppDeps): Express {
   api.get('/health', (_req, res) => res.json({ status: 'ok' }));
   api.use('/config', configRouter(trm, { paymentsEnabled: !!deps.bold, whatsapp: deps.whatsappNumber }));
   api.use('/products', productsRouter(products));
+  api.get('/categories', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json(subcategories.list());
+  });
+  api.use('/account', accountRouter({ customers, products, orders, key: ckey, secureCookies: !!deps.secureCookies }));
   api.use(
     '/orders',
     rateLimit({ windowMs: 60_000, max: 30 }),
@@ -92,6 +106,8 @@ export function createApp(deps: AppDeps): Express {
       bold: deps.bold,
       fetchVoucher: deps.fetchVoucher === undefined ? (deps.bold ? boldVoucherFetcher(deps.bold) : null) : deps.fetchVoucher,
       publicUrl: deps.publicUrl,
+      customers,
+      customerKey: ckey,
       trm,
     }),
   );

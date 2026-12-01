@@ -52,6 +52,7 @@ export const ProductInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
   brand: z.string().trim().min(1).max(60),
   category: z.enum(categoryIds),
+  subcategoryId: z.number().int().positive().nullable().default(null),
   description: z.string().trim().max(3000).default(''),
   priceUSD: z.number().positive().max(100_000),
   compareAtUSD: z.number().positive().max(100_000).nullable().default(null),
@@ -75,6 +76,13 @@ export const ProductQuerySchema = z.object({
     .max(200)
     .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
     .pipe(z.array(z.enum(categoryIds)).max(categoryIds.length))
+    .optional(),
+  sub: z
+    .string()
+    .trim()
+    .max(400)
+    .transform((v) => [...new Set(v.split(',').map((s) => Number(s.trim())).filter((n) => n > 0))])
+    .pipe(z.array(z.number().int().positive()).max(100))
     .optional(),
   brand: z.string().trim().max(60).optional(),
   size: z.string().trim().max(20).optional(),
@@ -106,3 +114,34 @@ export const CheckoutSchema = z.object({
 
 export const LoginSchema = z.object({ email: z.email().max(120), password: z.string().min(1).max(200) });
 export const SettingsSchema = z.object({ trm: z.number().min(1000).max(20_000) });
+
+export const SubcategoryInputSchema = z.object({
+  type: z.enum(categoryIds),
+  name: z.string().trim().min(2, 'Escribe un nombre de al menos 2 letras').max(40),
+});
+export const SubcategoryRenameSchema = z.object({ name: SubcategoryInputSchema.shape.name });
+
+// ── Cuentas de clientes ─────────────────────────────────
+const email = z.email('Correo no válido').max(120).transform((v) => v.trim().toLowerCase());
+const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(100);
+const phone = z.string().trim().regex(/^[0-9+\s()-]{7,20}$/, 'Teléfono no válido');
+
+export const RegisterSchema = z.object({
+  name: z.string().trim().min(3, 'Escribe tu nombre completo').max(100),
+  email,
+  phone: z.union([z.literal(''), phone]).optional().default(''),
+  password,
+});
+export const CustomerLoginSchema = z.object({ email, password: z.string().min(1).max(100) });
+export const ProfileSchema = z.object({
+  name: z.string().trim().min(3).max(100),
+  phone: z.union([z.literal(''), phone]).default(''),
+  documentId: z.string().trim().max(20).default(''),
+  city: z.string().trim().max(60).default(''),
+  address: z.string().trim().max(160).default(''),
+});
+export const CartSchema = z.object({
+  items: z
+    .array(z.object({ productId: z.number().int().positive(), size: z.string().trim().min(1).max(20), qty: z.number().int().min(1).max(20) }))
+    .max(50),
+});

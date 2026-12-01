@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { Logo } from '../../components/Logo';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { api, ApiError } from '../../lib/api';
+import { CategoriesAdmin } from './CategoriesAdmin';
 import { OrdersAdmin } from './OrdersAdmin';
 import { ProductEditor } from './ProductEditor';
 import { ProductsAdmin } from './ProductsAdmin';
@@ -47,6 +48,9 @@ export default function AdminApp() {
           <NavLink to="/admin" end>
             <Icon name="bag" size={20} /> Productos
           </NavLink>
+          <NavLink to="/admin/categorias">
+            <Icon name="filter" size={20} /> Categorías
+          </NavLink>
           <NavLink to="/admin/pedidos">
             <Icon name="receipt" size={20} /> Pedidos
           </NavLink>
@@ -69,6 +73,7 @@ export default function AdminApp() {
           <Route index element={<ProductsAdmin />} />
           <Route path="productos/nuevo" element={<ProductEditor />} />
           <Route path="productos/:id" element={<ProductEditor />} />
+          <Route path="categorias" element={<CategoriesAdmin />} />
           <Route path="pedidos" element={<OrdersAdmin />} />
           <Route path="ajustes" element={<SettingsAdmin />} />
         </Routes>

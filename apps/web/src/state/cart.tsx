@@ -1,6 +1,8 @@
 import type { CartLine, PublicProduct } from '@bryball/core';
 import { round2 } from '@bryball/core';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api } from '../lib/api';
+import { useAccount } from './account';
 
 const KEY = 'bryball.cart.v1';
 
@@ -42,6 +44,60 @@ function load(): CartItem[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(load);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { status, customer } = useAccount();
+  // Cliente cuya bolsa ya se sincronizó con el servidor, y lo último que se guardó allá
+  const syncedFor = useRef<number | null>(null);
+  const lastSaved = useRef('');
+  const linesOf = (list: CartItem[]) => JSON.stringify(list.map(({ productId, size, qty }) => ({ productId, size, qty })));
+
+  // Al iniciar sesión: se junta la bolsa guardada en la cuenta con la de este navegador
+  useEffect(() => {
+    if (status === 'checking') return;
+    if (status === 'out') {
+      if (syncedFor.current !== null) setItems([]); // cerró sesión: la bolsa queda en su cuenta
+      syncedFor.current = null;
+      return;
+    }
+    const id = customer!.id;
+    if (syncedFor.current === id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const saved = await api.account.cart();
+        const local = load();
+        const merged = [...saved.items];
+        for (const l of local) {
+          const hit = merged.find((m) => m.productId === l.productId && m.size === l.size);
+          if (hit) hit.qty = Math.min(hit.maxStock, Math.max(hit.qty, l.qty));
+          else merged.push(l);
+        }
+        const res = await api.account.saveCart(merged.map(({ productId, size, qty }) => ({ productId, size, qty })));
+        if (cancelled) return;
+        lastSaved.current = linesOf(res.items);
+        syncedFor.current = id;
+        setItems(res.items);
+      } catch {
+        /* sin conexión: se intenta de nuevo en el próximo cambio de sesión */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, customer]);
+
+  // Con sesión iniciada, cada cambio de la bolsa se guarda en la cuenta
+  useEffect(() => {
+    if (status !== 'in' || syncedFor.current !== customer?.id) return;
+    const lines = linesOf(items);
+    if (lines === lastSaved.current) return;
+    const t = setTimeout(() => {
+      lastSaved.current = lines;
+      api.account.saveCart(JSON.parse(lines)).catch(() => {
+        lastSaved.current = '';
+      });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [items, status, customer]);
 
   useEffect(() => {
     try {

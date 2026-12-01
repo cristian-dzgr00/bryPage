@@ -44,6 +44,44 @@ const MIGRATIONS: string[] = [
   CREATE INDEX idx_orders_created ON orders(created_at);
   CREATE TABLE webhook_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // v2: categorías por tipo de producto (Hombre → Camisa, Jean…)
+  `CREATE TABLE subcategories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (type, slug)
+  );
+  ALTER TABLE products ADD COLUMN subcategory_id INTEGER REFERENCES subcategories(id) ON DELETE SET NULL;
+  CREATE INDEX idx_products_sub ON products(subcategory_id);
+  INSERT INTO subcategories (type, name, slug, created_at) VALUES
+    ('hombre', 'Camisa', 'camisa', datetime('now')),
+    ('hombre', 'Pantalón', 'pantalon', datetime('now')),
+    ('hombre', 'Jean', 'jean', datetime('now')),
+    ('hombre', 'Camiseta', 'camiseta', datetime('now')),
+    ('hombre', 'Hoodie', 'hoodie', datetime('now')),
+    ('hombre', 'Correas', 'correas', datetime('now'));`,
+  // v3: cuentas de clientes, bolsa guardada y pedidos asociados al cliente
+  `CREATE TABLE customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    document_id TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE carts (
+    customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+    items TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL
+  );
+  ALTER TABLE orders ADD COLUMN customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL;
+  CREATE INDEX idx_orders_customer ON orders(customer_id, created_at);`,
 ];
 
 /** Abre la base SQLite (archivo o ':memory:') y aplica las migraciones pendientes. */

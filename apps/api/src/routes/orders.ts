@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import type { StoredOrder, OrdersRepository } from '../repositories/ordersRepository';
+import { customerId } from '../middleware/customer';
+import type { CustomersRepository } from '../repositories/customersRepository';
 import { safeEqual } from '../services/auth';
 import { integritySignature, mapBoldStatus, type BoldConfig, type FetchVoucher } from '../services/bold';
 import { OrderError, type OrdersService } from '../services/orders';
@@ -17,6 +19,8 @@ export interface OrdersRouterDeps {
   bold: BoldConfig | null;
   fetchVoucher: FetchVoucher | null;
   publicUrl: string;
+  customers: CustomersRepository;
+  customerKey: string;
   trm: () => number;
 }
 
@@ -28,9 +32,16 @@ export function ordersRouter(d: OrdersRouterDeps): Router {
       res.status(503).json({ error: 'payments_disabled', message: 'El pago en línea todavía no está activo. Escríbenos por WhatsApp para comprar.' });
       return;
     }
+    // Toda compra queda asociada a una cuenta de cliente
+    const cid = customerId(req, d.customerKey);
+    const account = cid ? d.customers.byId(cid) : null;
+    if (!account) {
+      res.status(401).json({ error: 'login_required', message: 'Inicia sesión o crea tu cuenta para pagar.' });
+      return;
+    }
     const { items, customer } = CheckoutSchema.parse(req.body);
     try {
-      const order = d.service.create(items, customer, d.trm());
+      const order = d.service.create(items, { ...customer, email: account.email }, d.trm(), account.id);
       const amount = order.amountCOP;
       res.status(201).json({
         order: publicOrder(order),

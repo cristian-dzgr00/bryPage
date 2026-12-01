@@ -12,6 +12,16 @@ export const STORE_CATEGORIES = [
 export type StoreCategory = (typeof STORE_CATEGORIES)[number]['id'];
 export const categoryLabel = (id: string): string => STORE_CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
+/** Categoría creada en el panel para un tipo de producto (Hombre → Camisa, Jean, Hoodie…). */
+export interface Subcategory {
+  id: number;
+  type: StoreCategory;
+  name: string;
+  slug: string;
+  /** Productos publicados en esta categoría. */
+  productCount: number;
+}
+
 export interface SizeStock {
   label: string;
   stock: number;
@@ -23,6 +33,10 @@ export interface Product {
   name: string;
   brand: string;
   category: StoreCategory;
+  /** Categoría dentro del tipo de producto (p. ej. "Jean" en Hombre); la crea el administrador. */
+  subcategoryId: number | null;
+  /** Nombre de esa categoría (solo lectura, viene de la base). */
+  subcategory: string | null;
   description: string;
   priceUSD: number;
   compareAtUSD: number | null;
@@ -76,8 +90,32 @@ export interface Customer {
   notes?: string;
 }
 
+/** Cuenta de cliente (sin contraseña). */
+export interface CustomerAccount {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  documentId: string;
+  city: string;
+  address: string;
+  createdAt: string;
+}
+
+/** Línea de la bolsa guardada en la cuenta, con los datos actuales del producto. */
+export interface SavedCartItem extends CartLine {
+  slug: string;
+  name: string;
+  brand: string;
+  priceUSD: number;
+  image: string | null;
+  maxStock: number;
+}
+
 export interface Order {
   id: string;
+  /** Cliente que hizo la compra (null en pedidos anteriores a las cuentas). */
+  customerId: number | null;
   status: OrderStatus;
   customer: Customer;
   items: OrderItem[];

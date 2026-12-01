@@ -25,6 +25,7 @@ function makeApp() {
     admin: ADMIN,
     bold: BOLD,
     fetchVoucher: async () => voucher,
+    sessionSecret: 'k'.repeat(40),
   });
 }
 
@@ -111,6 +112,41 @@ describe('productos', () => {
     expect((await request(app).get('/api/products?category=sneakers,inventada')).status).toBe(400);
   });
 
+  it('administra categorías por tipo de producto y filtra la tienda por ellas', async () => {
+    const H = { Cookie: cookie, 'X-BryBall-Admin': '1' };
+    const seeded = (await request(app).get('/api/categories')).body as { id: number; type: string; name: string }[];
+    expect(seeded.filter((c) => c.type === 'hombre').map((c) => c.name)).toContain('Jean');
+
+    const jean = seeded.find((c) => c.name === 'Jean')!;
+    const hoodie = seeded.find((c) => c.name === 'Hoodie')!;
+    const vestido = await request(app).post('/api/admin/categories').set(H).send({ type: 'mujer', name: 'Vestido' });
+    expect(vestido.status).toBe(201);
+    expect((await request(app).post('/api/admin/categories').set(H).send({ type: 'mujer', name: 'vestido' })).status).toBe(409);
+    expect((await request(app).post('/api/admin/categories').send({ type: 'mujer', name: 'Falda' })).status).toBe(401);
+
+    const send = (body: object) => request(app).post('/api/admin/products').set(H).send({ ...product, ...body });
+    expect((await send({ name: 'Jean 501', category: 'hombre', subcategoryId: jean.id })).body.subcategory).toBe('Jean');
+    await send({ name: 'Hoodie negro', category: 'hombre', subcategoryId: hoodie.id });
+    await send({ name: 'Vestido rojo', category: 'mujer', subcategoryId: vestido.body.id });
+    await send({ name: 'Blusa', category: 'mujer' });
+    // Una categoría de Hombre no se puede poner en un producto de Mujer
+    expect((await send({ name: 'Mal', category: 'mujer', subcategoryId: jean.id })).status).toBe(400);
+
+    const names = async (qs: string) => ((await request(app).get(`/api/products?${qs}`)).body.items as { name: string }[]).map((p) => p.name).sort();
+    expect(await names(`category=hombre&sub=${jean.id}`)).toEqual(['Jean 501']);
+    // Hombre filtrado por Jean + Mujer completa
+    expect(await names(`category=hombre,mujer&sub=${jean.id}`)).toEqual(['Blusa', 'Jean 501', 'Vestido rojo']);
+    expect(await names(`sub=${jean.id},${vestido.body.id}`)).toEqual(['Jean 501', 'Vestido rojo']);
+
+    const renamed = await request(app).put(`/api/admin/categories/${jean.id}`).set(H).send({ name: 'Jeans' });
+    expect(renamed.body.name).toBe('Jeans');
+    expect(renamed.body.productCount).toBe(1);
+    expect((await request(app).delete(`/api/admin/categories/${jean.id}`).set(H)).status).toBe(204);
+    // El producto sigue publicado, solo queda sin categoría
+    const jeanProduct = (await request(app).get('/api/products?category=hombre')).body.items.find((p: { name: string }) => p.name === 'Jean 501');
+    expect(jeanProduct.subcategoryId).toBeNull();
+  });
+
   it('valida los datos del producto', async () => {
     const res = await request(app).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send({ ...product, priceUSD: -1, sizes: [] });
     expect(res.status).toBe(400);
@@ -128,15 +164,18 @@ describe('productos', () => {
 describe('pedidos y pagos con Bold', () => {
   let app: ReturnType<typeof makeApp>;
   let productId: number;
+  let buyer: ReturnType<typeof request.agent>;
   beforeEach(async () => {
     voucher = null;
     app = makeApp();
     const cookie = await login(app);
+    buyer = request.agent(app);
+    expect((await buyer.post('/api/account/register').send({ name: 'Laura Gómez', email: 'laura@example.com', password: 'clave-larga-1' })).status).toBe(201);
     productId = (await request(app).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send(product)).body.id;
   });
 
   it('calcula el total con el precio de la base de datos y firma el monto para Bold', async () => {
-    const res = await request(app)
+    const res = await buyer
       .post('/api/orders')
       .send({ items: [{ productId, size: '9', qty: 2, priceUSD: 1 }], customer });
     expect(res.status).toBe(201);
@@ -149,13 +188,40 @@ describe('pedidos y pagos con Bold', () => {
     expect(res.body.order.accessToken).toBeUndefined();
   });
 
+  it('exige iniciar sesión para pagar y asocia el pedido al cliente', async () => {
+    expect((await request(app).post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer })).status).toBe(401);
+    const created = await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer: { ...customer, email: 'otro@x.co' } });
+    expect(created.status).toBe(201);
+    expect(created.body.order.customer.email).toBe('laura@example.com');
+    const mine = await buyer.get('/api/account/orders');
+    expect(mine.body.map((o: { id: string }) => o.id)).toEqual([created.body.order.id]);
+    expect(mine.body[0].customerId).toBeGreaterThan(0);
+    // Otro cliente no ve los pedidos de Laura
+    const other = request.agent(app);
+    await other.post('/api/account/register').send({ name: 'Pedro Pérez', email: 'pedro@example.com', password: 'clave-larga-2' });
+    expect((await other.get('/api/account/orders')).body).toEqual([]);
+  });
+
+  it('guarda la bolsa en la cuenta y la vacía cuando la compra queda pagada', async () => {
+    const put = await buyer.put('/api/account/cart').send({ items: [{ productId, size: '9', qty: 5 }, { productId: 999, size: 'M', qty: 1 }, { productId, size: '10', qty: 1 }] });
+    // Se descartan productos inexistentes y tallas agotadas, y la cantidad se ajusta al stock
+    expect(put.body.items).toEqual([expect.objectContaining({ productId, size: '9', qty: 2, name: product.name, priceUSD: 180 })]);
+    expect((await buyer.get('/api/account/cart')).body.items).toHaveLength(1);
+    expect((await request(app).get('/api/account/cart')).status).toBe(401);
+
+    const created = await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer });
+    voucher = { status: 'APPROVED', transactionId: 'TX2' };
+    await request(app).get(`/api/orders/${created.body.order.id}?t=${created.body.token}`);
+    expect((await buyer.get('/api/account/cart')).body.items).toEqual([]);
+  });
+
   it('rechaza tallas agotadas o cantidades mayores al stock', async () => {
-    expect((await request(app).post('/api/orders').send({ items: [{ productId, size: '10', qty: 1 }], customer })).status).toBe(409);
-    expect((await request(app).post('/api/orders').send({ items: [{ productId, size: '9', qty: 3 }], customer })).status).toBe(409);
+    expect((await buyer.post('/api/orders').send({ items: [{ productId, size: '10', qty: 1 }], customer })).status).toBe(409);
+    expect((await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 3 }], customer })).status).toBe(409);
   });
 
   it('el pedido solo se ve con su token y confirma el pago consultando a Bold', async () => {
-    const created = await request(app).post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer });
+    const created = await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 1 }], customer });
     const { id } = created.body.order;
     expect((await request(app).get(`/api/orders/${id}?t=otro`)).status).toBe(404);
     voucher = { status: 'APPROVED', transactionId: 'TX1' };
@@ -166,7 +232,7 @@ describe('pedidos y pagos con Bold', () => {
   });
 
   it('webhook: verifica la firma, aplica el pago una sola vez y descuenta stock', async () => {
-    const created = await request(app).post('/api/orders').send({ items: [{ productId, size: '9', qty: 2 }], customer });
+    const created = await buyer.post('/api/orders').send({ items: [{ productId, size: '9', qty: 2 }], customer });
     const { id } = created.body.order;
     const body = JSON.stringify({ id: 'evt-1', type: 'SALE_APPROVED', subject: 'TX9', data: { payment_id: 'TX9', payment_method: 'PSE', metadata: { reference: id } } });
     const sig = createHmac('sha256', BOLD.secretKey).update(Buffer.from(body).toString('base64')).digest('hex');
@@ -184,6 +250,38 @@ describe('pedidos y pagos con Bold', () => {
     const p = await request(app).get('/api/products/jordan-air-jordan-1-retro-high');
     expect(p.body.sizes[0].stock).toBe(0);
     expect(p.body.inStock).toBe(false);
+  });
+});
+
+describe('cuentas de clientes', () => {
+  it('registro, inicio y cierre de sesión, y perfil', async () => {
+    const app = makeApp();
+    const a = request.agent(app);
+    const reg = await a.post('/api/account/register').send({ name: 'Ana Ruiz', email: 'ANA@Example.com', password: 'clave-larga-1', phone: '3001234567' });
+    expect(reg.status).toBe(201);
+    expect(reg.body.email).toBe('ana@example.com');
+    expect(reg.body.passwordHash).toBeUndefined();
+    expect(String(reg.headers['set-cookie']![0])).toMatch(/bb_cliente=.+HttpOnly; SameSite=Lax/);
+    expect((await request(app).post('/api/account/register').send({ name: 'Ana Dos', email: 'ana@example.com', password: 'otra-clave-1' })).status).toBe(409);
+    expect((await request(app).post('/api/account/register').send({ name: 'Ana', email: 'x@y.co', password: 'corta' })).status).toBe(400);
+
+    expect((await a.get('/api/account/me')).body.name).toBe('Ana Ruiz');
+    const upd = await a.put('/api/account/me').send({ name: 'Ana María Ruiz', phone: '3001234567', city: 'Villavicencio', address: 'Calle 10 # 20-30', documentId: '' });
+    expect(upd.body.city).toBe('Villavicencio');
+    await a.post('/api/account/logout');
+    expect((await a.get('/api/account/me')).status).toBe(401);
+
+    const b = request.agent(app);
+    expect((await b.post('/api/account/login').send({ email: 'ana@example.com', password: 'mala-clave' })).status).toBe(401);
+    expect((await b.post('/api/account/login').send({ email: 'nadie@example.com', password: 'mala-clave' })).status).toBe(401);
+    expect((await b.post('/api/account/login').send({ email: 'Ana@example.com', password: 'clave-larga-1' })).status).toBe(200);
+    expect((await b.get('/api/account/me')).body.name).toBe('Ana María Ruiz');
+  });
+
+  it('la sesión del panel no sirve como sesión de cliente', async () => {
+    const app = makeApp();
+    const adminCookie = (await login(app)).replace('bb_admin=', 'bb_cliente=');
+    expect((await request(app).get('/api/account/me').set('Cookie', adminCookie)).status).toBe(401);
   });
 });
 

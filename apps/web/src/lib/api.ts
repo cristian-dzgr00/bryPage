@@ -1,4 +1,4 @@
-import type { CartLine, Customer, Order, Product, PublicProduct, QuoteInput, StoreCategory } from '@bryball/core';
+import type { CartLine, Customer, CustomerAccount, Order, Product, PublicProduct, QuoteInput, SavedCartItem, StoreCategory, Subcategory } from '@bryball/core';
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -72,7 +72,7 @@ export interface BoldPayment {
 }
 
 export type PublicOrder = Order;
-export type ProductForm = Omit<Product, 'id' | 'slug' | 'createdAt' | 'updatedAt'>;
+export type ProductForm = Omit<Product, 'id' | 'slug' | 'subcategory' | 'createdAt' | 'updatedAt'>;
 
 const qs = (params: Record<string, string | number | undefined>) => {
   const u = new URLSearchParams();
@@ -90,10 +90,24 @@ export const api = {
 
   products: (q: Record<string, string | number | undefined> = {}) => request<{ items: PublicProduct[]; facets: Facets }>(`/products${qs(q)}`),
   product: (slug: string) => request<PublicProduct>(`/products/${encodeURIComponent(slug)}`),
+  categories: () => request<Subcategory[]>('/categories'),
 
   checkout: (items: CartLine[], customer: Customer) =>
     request<{ order: PublicOrder; token: string; payment: BoldPayment }>('/orders', { method: 'POST', body: JSON.stringify({ items, customer }) }),
   order: (id: string, token: string) => request<PublicOrder>(`/orders/${encodeURIComponent(id)}${qs({ t: token })}`),
+
+  account: {
+    me: () => request<CustomerAccount>('/account/me'),
+    register: (data: { name: string; email: string; phone: string; password: string }) =>
+      request<CustomerAccount>('/account/register', { method: 'POST', body: JSON.stringify(data) }),
+    login: (email: string, password: string) => request<CustomerAccount>('/account/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    logout: () => request<{ ok: true }>('/account/logout', { method: 'POST' }),
+    update: (data: Pick<CustomerAccount, 'name' | 'phone' | 'documentId' | 'city' | 'address'>) =>
+      request<CustomerAccount>('/account/me', { method: 'PUT', body: JSON.stringify(data) }),
+    cart: () => request<{ items: SavedCartItem[] }>('/account/cart'),
+    saveCart: (items: CartLine[]) => request<{ items: SavedCartItem[] }>('/account/cart', { method: 'PUT', body: JSON.stringify({ items }) }),
+    orders: () => request<(PublicOrder & { token: string })[]>('/account/orders'),
+  },
 
   admin: {
     login: (email: string, password: string) => request<{ email: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
@@ -109,6 +123,12 @@ export const api = {
       files.forEach((f) => fd.append('files', f));
       return request<{ paths: string[] }>('/admin/uploads', { method: 'POST', headers: ADMIN, body: fd }, 60_000);
     },
+    categories: () => request<Subcategory[]>('/admin/categories'),
+    createCategory: (type: StoreCategory, name: string) =>
+      request<Subcategory>('/admin/categories', { method: 'POST', headers: ADMIN, body: JSON.stringify({ type, name }) }),
+    renameCategory: (id: number, name: string) =>
+      request<Subcategory>(`/admin/categories/${id}`, { method: 'PUT', headers: ADMIN, body: JSON.stringify({ name }) }),
+    deleteCategory: (id: number) => request<void>(`/admin/categories/${id}`, { method: 'DELETE', headers: ADMIN }),
     orders: () => request<PublicOrder[]>('/admin/orders'),
     settings: () => request<{ trm: number }>('/admin/settings'),
     saveSettings: (trm: number) => request<{ trm: number }>('/admin/settings', { method: 'PUT', headers: ADMIN, body: JSON.stringify({ trm }) }),

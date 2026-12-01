@@ -17,6 +17,7 @@ interface Row {
   created_at: string;
   updated_at: string;
   paid_at: string | null;
+  customer_id: number | null;
 }
 
 export interface StoredOrder extends Order {
@@ -27,6 +28,7 @@ export interface StoredOrder extends Order {
 const toOrder = (r: Row): StoredOrder => ({
   id: r.id,
   accessToken: r.access_token,
+  customerId: r.customer_id ?? null,
   status: r.status as OrderStatus,
   customer: JSON.parse(r.customer) as Customer,
   items: JSON.parse(r.items) as OrderItem[],
@@ -49,16 +51,20 @@ export class OrdersRepository {
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO orders (id, access_token, status, customer, items, subtotal_usd, total_usd, trm, amount_cop, created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (id, access_token, status, customer_id, customer, items, subtotal_usd, total_usd, trm, amount_cop, created_at, updated_at)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(o.id, o.accessToken, JSON.stringify(o.customer), JSON.stringify(o.items), o.subtotalUSD, o.totalUSD, o.trm, o.amountCOP, now, now);
+      .run(o.id, o.accessToken, o.customerId, JSON.stringify(o.customer), JSON.stringify(o.items), o.subtotalUSD, o.totalUSD, o.trm, o.amountCOP, now, now);
     return this.byId(o.id)!;
   }
 
   byId(id: string): StoredOrder | null {
     const r = this.db.prepare('SELECT * FROM orders WHERE id = ?').get(id) as Row | undefined;
     return r ? toOrder(r) : null;
+  }
+
+  byCustomer(customerId: number, limit = 100): StoredOrder[] {
+    return (this.db.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT ?').all(customerId, limit) as unknown as Row[]).map(toOrder);
   }
 
   list(limit = 200): StoredOrder[] {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { SITE, STORE_NAV, waLink } from '../content/site';
+import { useAccount } from '../state/account';
 import { useCart } from '../state/cart';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
@@ -11,6 +12,9 @@ export function Header() {
   const [search, setSearch] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { count, openDrawer } = useCart();
+  const { status, customer } = useAccount();
+  const accountTo = customer ? '/cuenta' : '/ingresar';
+  const accountLabel = customer ? `Hola, ${customer.name.split(' ')[0]}` : 'Iniciar sesión';
   const loc = useLocation();
   const nav = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -97,9 +101,9 @@ export function Header() {
                 {count}
               </span>
             </button>
-            <Link to="/admin" className="hdr-login">
+            <Link to={accountTo} className={`hdr-login ${status === 'checking' ? 'is-checking' : ''}`} aria-label={customer ? 'Mi cuenta' : 'Iniciar sesión'}>
               <Icon name="user" size={18} />
-              <span>Iniciar sesión</span>
+              <span>{accountLabel}</span>
             </Link>
             <button
               type="button"
@@ -136,8 +140,8 @@ export function Header() {
               </Link>
             ))}
           </nav>
-          <Link to="/admin" className="btn btn-outline">
-            <Icon name="user" size={20} /> Iniciar sesión
+          <Link to={accountTo} className="btn btn-outline">
+            <Icon name="user" size={20} /> {customer ? 'Mi cuenta' : 'Iniciar sesión'}
           </Link>
           {wa && (
             <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">

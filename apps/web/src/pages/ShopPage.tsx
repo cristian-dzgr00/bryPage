@@ -19,6 +19,7 @@ export function ShopPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const f = {
     categoria: params.get('categoria') ?? '',
+    sub: params.get('sub') ?? '',
     marca: params.get('marca') ?? '',
     talla: params.get('talla') ?? '',
     min: params.get('min') ?? '',
@@ -27,11 +28,18 @@ export function ShopPage() {
     q: params.get('q') ?? '',
   };
   const cats = f.categoria ? f.categoria.split(',').filter(Boolean) : [];
+  const subIds = f.sub ? f.sub.split(',').map(Number).filter((n) => n > 0) : [];
+  const allSubs = useAsync(() => api.categories(), []);
+  const subList = allSubs.status === 'ok' ? allSubs.data : [];
+  // Categorías visibles: las de los tipos de producto elegidos (o todas si no hay ninguno)
+  const shownSubs = cats.length ? subList.filter((s) => cats.includes(s.type)) : subList;
+  const subGroups = STORE_CATEGORIES.map((c) => ({ ...c, items: shownSubs.filter((s) => s.type === c.id) })).filter((g) => g.items.length);
+  const pickedSubs = subList.filter((s) => subIds.includes(s.id));
   const title = f.q ? `Resultados para “${f.q}”` : cats.length ? cats.map(categoryLabel).join(', ') : 'Tienda';
   usePageMeta(`${title} · BryBall Importaciones`);
 
   const res = useAsync(
-    () => api.products({ category: f.categoria, brand: f.marca, size: f.talla, min: f.min, max: f.max, sort: f.orden, q: f.q }),
+    () => api.products({ category: f.categoria, sub: f.sub, brand: f.marca, size: f.talla, min: f.min, max: f.max, sort: f.orden, q: f.q }),
     [params.toString()],
   );
   const facets = res.status === 'ok' ? res.data.facets : null;
@@ -43,11 +51,29 @@ export function ShopPage() {
     setParams(next, { replace: k === 'min' || k === 'max' });
   };
   const toggleCat = (id: string) => {
-    const next = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id];
-    setF('categoria', STORE_CATEGORIES.map((c) => c.id).filter((c) => next.includes(c)).join(','));
+    const nextCats = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id];
+    const next = new URLSearchParams(params);
+    const v = STORE_CATEGORIES.map((c) => c.id).filter((c) => nextCats.includes(c)).join(',');
+    if (v) next.set('categoria', v);
+    else next.delete('categoria');
+    // Al quitar un tipo de producto se quitan también sus categorías
+    const keep = subIds.filter((sid) => {
+      const s = subList.find((x) => x.id === sid);
+      return s && (!nextCats.length || nextCats.includes(s.type));
+    });
+    if (keep.length) next.set('sub', keep.join(','));
+    else next.delete('sub');
+    setParams(next);
   };
+  const toggleAllCats = () => {
+    const next = new URLSearchParams(params);
+    next.delete('categoria');
+    setParams(next);
+  };
+  const toggleSub = (sid: number) => setF('sub', (subIds.includes(sid) ? subIds.filter((x) => x !== sid) : [...subIds, sid]).join(','));
   const clear = () => setParams(new URLSearchParams(f.q ? { q: f.q } : {}));
   const active = (['marca', 'talla', 'min', 'max'] as const).filter((k) => f[k]);
+  const nFilters = active.length + cats.length + pickedSubs.length;
 
   useEffect(() => {
     document.body.style.overflow = filtersOpen ? 'hidden' : '';
@@ -80,7 +106,7 @@ export function ShopPage() {
         </div>
         <div className="shop-tools">
           <button type="button" className="btn btn-outline-dark filters-toggle" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen} aria-controls="filters">
-            <Icon name="filter" size={18} /> Filtros {active.length + cats.length > 0 && <span className="badge">{active.length + cats.length}</span>}
+            <Icon name="filter" size={18} /> Filtros {nFilters > 0 && <span className="badge">{nFilters}</span>}
           </button>
           <label className="sort">
             <span className="sr-only">Ordenar por</span>
@@ -95,7 +121,7 @@ export function ShopPage() {
         </div>
       </div>
 
-      {(active.length + cats.length > 0 || f.q) && (
+      {(nFilters > 0 || f.q) && (
         <div className="chips" aria-label="Filtros activos">
           {f.q && (
             <button type="button" className="chip-x" onClick={() => setF('q', '')}>
@@ -108,13 +134,19 @@ export function ShopPage() {
               <Icon name="close" size={14} />
             </button>
           ))}
+          {pickedSubs.map((s) => (
+            <button key={`s${s.id}`} type="button" className="chip-x" onClick={() => toggleSub(s.id)}>
+              {s.name}
+              <Icon name="close" size={14} />
+            </button>
+          ))}
           {active.map((k) => (
             <button key={k} type="button" className="chip-x" onClick={() => setF(k, '')}>
               {k === 'min' ? `Desde USD ${f[k]}` : k === 'max' ? `Hasta USD ${f[k]}` : k === 'talla' ? `Talla ${f[k]}` : f[k]}
               <Icon name="close" size={14} />
             </button>
           ))}
-          {active.length + cats.length > 1 && (
+          {nFilters > 1 && (
             <button type="button" className="link-btn" onClick={clear}>
               Limpiar todo
             </button>
@@ -132,8 +164,8 @@ export function ShopPage() {
           </div>
 
           <fieldset>
-            <legend>Categoría</legend>
-            <button type="button" className={`fopt fcheck ${!cats.length ? 'on' : ''}`} aria-pressed={!cats.length} onClick={() => setF('categoria', '')}>
+            <legend>Producto</legend>
+            <button type="button" className={`fopt fcheck ${!cats.length ? 'on' : ''}`} aria-pressed={!cats.length} onClick={() => toggleAllCats()}>
               Todas
             </button>
             {STORE_CATEGORIES.map((c) => (
@@ -148,6 +180,29 @@ export function ShopPage() {
               </button>
             ))}
           </fieldset>
+
+          {subGroups.length > 0 && (
+            <fieldset>
+              <legend>Categoría</legend>
+              {subGroups.map((g) => (
+                <div key={g.id} className="fgroup">
+                  {subGroups.length > 1 && <span className="fgroup-title">{g.label}</span>}
+                  {g.items.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`fopt fcheck ${subIds.includes(s.id) ? 'on' : ''}`}
+                      aria-pressed={subIds.includes(s.id)}
+                      onClick={() => toggleSub(s.id)}
+                    >
+                      {s.name}
+                      {s.productCount > 0 && <small className="fcount">{s.productCount}</small>}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </fieldset>
+          )}
 
           {facets && facets.brands.length > 0 && (
             <fieldset>
@@ -203,7 +258,7 @@ export function ShopPage() {
         <div className="shop-results">
           {res.status === 'loading' && <GridSkeleton n={8} />}
           {res.status === 'error' && <EmptyCatalog error />}
-          {res.status === 'ok' && (res.data.items.length ? <ProductGrid items={res.data.items} /> : <EmptyCatalog filtered={active.length + cats.length > 0 || !!f.q} />)}
+          {res.status === 'ok' && (res.data.items.length ? <ProductGrid items={res.data.items} /> : <EmptyCatalog filtered={nFilters > 0 || !!f.q} />)}
         </div>
       </div>
     </div>

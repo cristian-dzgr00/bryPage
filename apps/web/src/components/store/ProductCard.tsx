@@ -21,7 +21,7 @@ export function ProductCard({ p, i = 0 }: { p: PublicProduct; i?: number }) {
         <div className="pcard-body">
           <span className="pcard-brand">{p.brand}</span>
           <h3>{p.name}</h3>
-          <span className="pcard-meta">{categoryLabel(p.category)}</span>
+          <span className="pcard-meta">{p.subcategory ? `${categoryLabel(p.category)} · ${p.subcategory}` : categoryLabel(p.category)}</span>
           <div className="pcard-price">
             <strong className="num">{usd(p.priceUSD)}</strong>
             {off > 0 && <s className="num">{usd(p.compareAtUSD!)}</s>}

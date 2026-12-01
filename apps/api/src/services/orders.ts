@@ -31,7 +31,7 @@ export class OrdersService {
    * Crea un pedido a partir de la bolsa. Los precios y el stock se toman de la base de datos,
    * nunca de lo que envía el navegador.
    */
-  create(lines: CartLine[], customer: Customer, trm: number): StoredOrder {
+  create(lines: CartLine[], customer: Customer, trm: number, customerId: number | null = null): StoredOrder {
     const merged = new Map<string, CartLine>();
     for (const l of lines) {
       const k = `${l.productId}::${l.size}`;
@@ -60,6 +60,7 @@ export class OrdersService {
     return this.orders.create({
       id: orderId(),
       accessToken: randomBytes(18).toString('base64url'),
+      customerId,
       customer,
       items,
       subtotalUSD,
@@ -81,6 +82,8 @@ export class OrdersService {
       if (status === 'paid' && !order.stockApplied) {
         order.items.forEach((i) => this.products.decrementStock(i.productId, i.size, i.qty));
         this.orders.markStockApplied(id);
+        // La compra quedó pagada: se vacía la bolsa guardada del cliente
+        if (order.customerId) this.db.prepare('DELETE FROM carts WHERE customer_id = ?').run(order.customerId);
       }
       return this.orders.byId(id);
     });

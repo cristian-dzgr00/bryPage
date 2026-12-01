@@ -7,6 +7,8 @@ interface Row {
   name: string;
   brand: string;
   category: string;
+  subcategory_id: number | null;
+  sub_name: string | null;
   description: string;
   price_usd: number;
   compare_at_usd: number | null;
@@ -26,6 +28,8 @@ const toProduct = (r: Row): Product => ({
   name: r.name,
   brand: r.brand,
   category: r.category as StoreCategory,
+  subcategoryId: r.subcategory_id ?? null,
+  subcategory: r.sub_name ?? null,
   description: r.description,
   priceUSD: r.price_usd,
   compareAtUSD: r.compare_at_usd,
@@ -44,11 +48,16 @@ export const toPublic = (p: Product): PublicProduct => {
   return { ...rest, inStock: p.sizes.some((s) => s.stock > 0) };
 };
 
-export type ProductInput = Omit<Product, 'id' | 'slug' | 'createdAt' | 'updatedAt'> & { slug?: string };
+export type ProductInput = Omit<Product, 'id' | 'slug' | 'subcategory' | 'createdAt' | 'updatedAt'> & { slug?: string };
+
+/** Productos con el nombre de su categoría. */
+const SELECT = 'SELECT p.*, s.name AS sub_name FROM products p LEFT JOIN subcategories s ON s.id = p.subcategory_id';
 
 export interface ProductQuery {
   q?: string;
   category?: string | string[];
+  /** Ids de categorías (subcategorías). */
+  sub?: number[];
   brand?: string;
   size?: string;
   min?: number;
@@ -73,28 +82,46 @@ export class ProductsRepository {
 
   /** Listado público: solo activos, con filtros. Los filtros de talla y texto se resuelven en memoria (catálogo pequeño). */
   listPublic(q: ProductQuery = {}): PublicProduct[] {
-    const where = ['active = 1'];
+    const where = ['p.active = 1'];
     const params: (string | number)[] = [];
-    const cats = (Array.isArray(q.category) ? q.category : q.category ? [q.category] : []).filter(Boolean);
-    if (cats.length) {
-      where.push(`category IN (${cats.map(() => '?').join(', ')})`);
-      params.push(...cats);
+    const types = (Array.isArray(q.category) ? q.category : q.category ? [q.category] : []).filter(Boolean);
+    const subs = q.sub ?? [];
+    if (subs.length) {
+      // Por cada tipo con categorías elegidas, solo esas; los demás tipos elegidos se muestran completos.
+      const subRows = this.db
+        .prepare(`SELECT id, type FROM subcategories WHERE id IN (${subs.map(() => '?').join(', ')})`)
+        .all(...subs) as { id: number; type: string }[];
+      const withSubs = new Set(subRows.map((r) => r.type));
+      const ors: string[] = [];
+      if (subRows.length) {
+        ors.push(`p.subcategory_id IN (${subRows.map(() => '?').join(', ')})`);
+        params.push(...subRows.map((r) => r.id));
+      }
+      const rest = types.filter((t) => !withSubs.has(t));
+      if (rest.length) {
+        ors.push(`p.category IN (${rest.map(() => '?').join(', ')})`);
+        params.push(...rest);
+      }
+      where.push(ors.length ? `(${ors.join(' OR ')})` : '0');
+    } else if (types.length) {
+      where.push(`p.category IN (${types.map(() => '?').join(', ')})`);
+      params.push(...types);
     }
     if (q.brand) {
-      where.push('brand = ? COLLATE NOCASE');
+      where.push('p.brand = ? COLLATE NOCASE');
       params.push(q.brand);
     }
     if (q.min !== undefined) {
-      where.push('price_usd >= ?');
+      where.push('p.price_usd >= ?');
       params.push(q.min);
     }
     if (q.max !== undefined) {
-      where.push('price_usd <= ?');
+      where.push('p.price_usd <= ?');
       params.push(q.max);
     }
-    if (q.featured) where.push('featured = 1');
-    const order = q.sort === 'price-asc' ? 'price_usd ASC' : q.sort === 'price-desc' ? 'price_usd DESC' : 'is_new DESC, created_at DESC';
-    const rows = this.db.prepare(`SELECT * FROM products WHERE ${where.join(' AND ')} ORDER BY ${order}`).all(...params) as unknown as Row[];
+    if (q.featured) where.push('p.featured = 1');
+    const order = q.sort === 'price-asc' ? 'p.price_usd ASC' : q.sort === 'price-desc' ? 'p.price_usd DESC' : 'p.is_new DESC, p.created_at DESC';
+    const rows = this.db.prepare(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${order}`).all(...params) as unknown as Row[];
     let list = rows.map(toProduct);
     if (q.size) list = list.filter((p) => p.sizes.some((s) => s.label.toLowerCase() === q.size!.toLowerCase() && s.stock > 0));
     if (q.q) {
@@ -106,7 +133,7 @@ export class ProductsRepository {
 
   /** Marcas, tallas y rango de precios disponibles, para los filtros de la tienda. */
   facets(): { brands: string[]; sizes: string[]; categories: string[]; minPrice: number; maxPrice: number } {
-    const list = (this.db.prepare('SELECT * FROM products WHERE active = 1').all() as unknown as Row[]).map(toProduct);
+    const list = (this.db.prepare(`${SELECT} WHERE p.active = 1`).all() as unknown as Row[]).map(toProduct);
     const sizes = new Set<string>();
     list.forEach((p) => p.sizes.forEach((s) => s.stock > 0 && sizes.add(s.label)));
     const prices = list.map((p) => p.priceUSD);
@@ -120,23 +147,23 @@ export class ProductsRepository {
   }
 
   bySlug(slug: string, includeInactive = false): Product | null {
-    const r = this.db.prepare(`SELECT * FROM products WHERE slug = ?${includeInactive ? '' : ' AND active = 1'}`).get(slug) as Row | undefined;
+    const r = this.db.prepare(`${SELECT} WHERE p.slug = ?${includeInactive ? '' : ' AND p.active = 1'}`).get(slug) as Row | undefined;
     return r ? toProduct(r) : null;
   }
 
   byId(id: number): Product | null {
-    const r = this.db.prepare('SELECT * FROM products WHERE id = ?').get(id) as Row | undefined;
+    const r = this.db.prepare(`${SELECT} WHERE p.id = ?`).get(id) as Row | undefined;
     return r ? toProduct(r) : null;
   }
 
   byIds(ids: number[]): Map<number, Product> {
     if (!ids.length) return new Map();
-    const rows = this.db.prepare(`SELECT * FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids) as unknown as Row[];
+    const rows = this.db.prepare(`${SELECT} WHERE p.id IN (${ids.map(() => '?').join(',')})`).all(...ids) as unknown as Row[];
     return new Map(rows.map((r) => [r.id, toProduct(r)]));
   }
 
   listAll(): Product[] {
-    return (this.db.prepare('SELECT * FROM products ORDER BY created_at DESC').all() as unknown as Row[]).map(toProduct);
+    return (this.db.prepare(`${SELECT} ORDER BY p.created_at DESC`).all() as unknown as Row[]).map(toProduct);
   }
 
   create(input: ProductInput): Product {
@@ -144,14 +171,15 @@ export class ProductsRepository {
     const slug = this.uniqueSlug(input.slug || `${input.brand} ${input.name}`);
     const res = this.db
       .prepare(
-        `INSERT INTO products (slug, name, brand, category, description, price_usd, compare_at_usd, images, sizes, colors, is_new, featured, active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO products (slug, name, brand, category, subcategory_id, description, price_usd, compare_at_usd, images, sizes, colors, is_new, featured, active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         slug,
         input.name,
         input.brand,
         input.category,
+        input.subcategoryId ?? null,
         input.description,
         input.priceUSD,
         input.compareAtUSD,
@@ -172,7 +200,7 @@ export class ProductsRepository {
     const slug = this.uniqueSlug(input.slug || `${input.brand} ${input.name}`, id);
     this.db
       .prepare(
-        `UPDATE products SET slug = ?, name = ?, brand = ?, category = ?, description = ?, price_usd = ?, compare_at_usd = ?, images = ?, sizes = ?, colors = ?,
+        `UPDATE products SET slug = ?, name = ?, brand = ?, category = ?, subcategory_id = ?, description = ?, price_usd = ?, compare_at_usd = ?, images = ?, sizes = ?, colors = ?,
          is_new = ?, featured = ?, active = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
@@ -180,6 +208,7 @@ export class ProductsRepository {
         input.name,
         input.brand,
         input.category,
+        input.subcategoryId ?? null,
         input.description,
         input.priceUSD,
         input.compareAtUSD,

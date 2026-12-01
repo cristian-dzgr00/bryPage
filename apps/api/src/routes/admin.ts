@@ -7,13 +7,15 @@ import { requireAdmin, SESSION_COOKIE } from '../middleware/admin';
 import { rateLimit } from '../middleware/rateLimit';
 import type { OrdersRepository, SettingsRepository } from '../repositories/ordersRepository';
 import type { ProductsRepository } from '../repositories/productsRepository';
+import type { SubcategoriesRepository } from '../repositories/subcategoriesRepository';
 import { safeEqual, signSession, verifyPassword, type AdminAuth } from '../services/auth';
-import { LoginSchema, ProductInputSchema, SettingsSchema } from '../schemas';
+import { LoginSchema, ProductInputSchema, SettingsSchema, SubcategoryInputSchema, SubcategoryRenameSchema } from '../schemas';
 import { publicOrder } from './orders';
 
 export interface AdminDeps {
   auth: AdminAuth | null;
   products: ProductsRepository;
+  subcategories: SubcategoriesRepository;
   orders: OrdersRepository;
   settings: SettingsRepository;
   uploadsDir: string;
@@ -72,10 +74,14 @@ export function adminRouter(d: AdminDeps): Router {
     res.json(p);
   });
   r.post('/products', express.json({ limit: '64kb' }), (req, res) => {
-    res.status(201).json(d.products.create(ProductInputSchema.parse(req.body)));
+    const input = ProductInputSchema.parse(req.body);
+    d.subcategories.assertBelongs(input.subcategoryId, input.category);
+    res.status(201).json(d.products.create(input));
   });
   r.put('/products/:id', express.json({ limit: '64kb' }), (req, res) => {
-    const p = d.products.update(Number(req.params.id), ProductInputSchema.parse(req.body));
+    const input = ProductInputSchema.parse(req.body);
+    d.subcategories.assertBelongs(input.subcategoryId, input.category);
+    const p = d.products.update(Number(req.params.id), input);
     if (!p) {
       res.status(404).json({ error: 'not_found', message: 'Producto no encontrado' });
       return;
@@ -85,6 +91,28 @@ export function adminRouter(d: AdminDeps): Router {
   r.delete('/products/:id', (req, res) => {
     if (!d.products.remove(Number(req.params.id))) {
       res.status(404).json({ error: 'not_found', message: 'Producto no encontrado' });
+      return;
+    }
+    res.status(204).end();
+  });
+
+  // ── Categorías por tipo de producto ──
+  r.get('/categories', (_req, res) => res.json(d.subcategories.list()));
+  r.post('/categories', express.json({ limit: '4kb' }), (req, res) => {
+    const { type, name } = SubcategoryInputSchema.parse(req.body);
+    res.status(201).json(d.subcategories.create(type, name));
+  });
+  r.put('/categories/:id', express.json({ limit: '4kb' }), (req, res) => {
+    const s = d.subcategories.rename(Number(req.params.id), SubcategoryRenameSchema.parse(req.body).name);
+    if (!s) {
+      res.status(404).json({ error: 'not_found', message: 'Categoría no encontrada' });
+      return;
+    }
+    res.json(s);
+  });
+  r.delete('/categories/:id', (req, res) => {
+    if (!d.subcategories.remove(Number(req.params.id))) {
+      res.status(404).json({ error: 'not_found', message: 'Categoría no encontrada' });
       return;
     }
     res.status(204).end();
