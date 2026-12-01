@@ -25,8 +25,7 @@
   .stores-head { grid-template-columns: 1fr; }
   .mq button { min-width: 150px; height: 76px; font-size: 21px; }
 }
+/* Igual que la cinta del inicio: se mueve siempre y se pausa con el mouse o el teclado */
 @media (prefers-reduced-motion: reduce) {
-  .mq { overflow-x: auto; mask-image: none; padding-inline: var(--pad); }
-  .mq-track { animation: none; }
-  .mq ul[aria-hidden] { display: none; }
+  .mq .mq-track { animation-duration: 38s !important; animation-iteration-count: infinite !important; }
 }
