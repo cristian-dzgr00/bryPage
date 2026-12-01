@@ -7,15 +7,11 @@ const KEY = 'bryball.fab.tip';
 
 /** Botón flotante de WhatsApp con una invitación que aparece una sola vez y se puede cerrar. */
 export function WhatsAppFab() {
-  const href = waLink('Hola BryBall, busco un producto de Estados Unidos y quiero cotizarlo.');
+  const href = waLink('Hola BryBall, tengo una pregunta sobre la tienda.');
   const [tip, setTip] = useState(false);
-  const [show, setShow] = useState(false);
+  const show = true;
 
   useEffect(() => {
-    // Aparece después del hero para no competir con sus botones
-    const onScroll = () => setShow(window.scrollY > window.innerHeight * 0.6);
-    onScroll();
-    addEventListener('scroll', onScroll, { passive: true });
     let seen = false;
     try {
       seen = !!sessionStorage.getItem(KEY);
@@ -23,10 +19,7 @@ export function WhatsAppFab() {
       /* sin almacenamiento */
     }
     const t = seen ? 0 : window.setTimeout(() => setTip(true), 9000);
-    return () => {
-      removeEventListener('scroll', onScroll);
-      clearTimeout(t);
-    };
+    return () => clearTimeout(t);
   }, []);
 
   const closeTip = () => {

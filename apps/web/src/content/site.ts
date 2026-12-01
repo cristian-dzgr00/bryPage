@@ -39,6 +39,8 @@ export const STORE_NAV = [
   { to: '/tienda?categoria=hombre', label: 'Hombre' },
   { to: '/tienda?categoria=mujer', label: 'Mujer' },
   { to: '/tienda?categoria=accesorios', label: 'Accesorios' },
+  { to: '/tienda?categoria=tecnologia', label: 'Tecnología' },
+  { to: '/tienda?categoria=belleza', label: 'Belleza' },
 ];
 
 /** Tiendas de EE. UU. donde el cliente puede pedir que le compremos. Se muestran como nombre (sin logos de terceros). */

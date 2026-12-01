@@ -28,7 +28,12 @@ export function ShopPage() {
     q: params.get('q') ?? '',
   };
   const cats = f.categoria ? f.categoria.split(',').filter(Boolean) : [];
-  const subIds = f.sub ? f.sub.split(',').map(Number).filter((n) => n > 0) : [];
+  const subIds = f.sub
+    ? f.sub
+        .split(',')
+        .map(Number)
+        .filter((n) => n > 0)
+    : [];
   const allSubs = useAsync(() => api.categories(), []);
   const subList = allSubs.status === 'ok' ? allSubs.data : [];
   // Categorías visibles: las de los tipos de producto elegidos (o todas si no hay ninguno)
@@ -53,7 +58,9 @@ export function ShopPage() {
   const toggleCat = (id: string) => {
     const nextCats = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id];
     const next = new URLSearchParams(params);
-    const v = STORE_CATEGORIES.map((c) => c.id).filter((c) => nextCats.includes(c)).join(',');
+    const v = STORE_CATEGORIES.map((c) => c.id)
+      .filter((c) => nextCats.includes(c))
+      .join(',');
     if (v) next.set('categoria', v);
     else next.delete('categoria');
     // Al quitar un tipo de producto se quitan también sus categorías
@@ -63,11 +70,6 @@ export function ShopPage() {
     });
     if (keep.length) next.set('sub', keep.join(','));
     else next.delete('sub');
-    setParams(next);
-  };
-  const toggleAllCats = () => {
-    const next = new URLSearchParams(params);
-    next.delete('categoria');
     setParams(next);
   };
   const toggleSub = (sid: number) => setF('sub', (subIds.includes(sid) ? subIds.filter((x) => x !== sid) : [...subIds, sid]).join(','));
@@ -81,6 +83,11 @@ export function ShopPage() {
       document.body.style.overflow = '';
     };
   }, [filtersOpen]);
+
+  const onSearch = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setF('q', String(new FormData(e.currentTarget).get('q') ?? '').trim());
+  };
 
   const onPrice = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -105,19 +112,37 @@ export function ShopPage() {
           <p className="muted">{res.status === 'ok' ? `${res.data.items.length} ${res.data.items.length === 1 ? 'producto' : 'productos'}` : 'Cargando…'}</p>
         </div>
         <div className="shop-tools">
-          <button type="button" className="btn btn-outline-dark filters-toggle" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen} aria-controls="filters">
-            <Icon name="filter" size={18} /> Filtros {nFilters > 0 && <span className="badge">{nFilters}</span>}
-          </button>
-          <label className="sort">
-            <span className="sr-only">Ordenar por</span>
-            <select value={f.orden} onChange={(e) => setF('orden', e.target.value === 'new' ? '' : e.target.value)}>
-              {SORTS.map((s) => (
-                <option key={s.v} value={s.v}>
-                  {s.l}
-                </option>
-              ))}
-            </select>
-          </label>
+          <form className="shop-search" role="search" onSubmit={onSearch} key={f.q}>
+            <Icon name="search" size={18} />
+            <label htmlFor="shop-q" className="sr-only">
+              Buscar productos
+            </label>
+            <input id="shop-q" name="q" type="search" defaultValue={f.q} placeholder="Buscar marcas o productos…" maxLength={80} autoComplete="off" />
+            <button type="submit" className="btn btn-dark sm">
+              Buscar
+            </button>
+          </form>
+          <div className="shop-tools-row">
+            <button
+              type="button"
+              className="btn btn-outline-dark filters-toggle"
+              onClick={() => setFiltersOpen(true)}
+              aria-expanded={filtersOpen}
+              aria-controls="filters"
+            >
+              <Icon name="filter" size={18} /> Filtros {nFilters > 0 && <span className="badge">{nFilters}</span>}
+            </button>
+            <label className="sort">
+              <span className="sr-only">Ordenar por</span>
+              <select value={f.orden} onChange={(e) => setF('orden', e.target.value === 'new' ? '' : e.target.value)}>
+                {SORTS.map((s) => (
+                  <option key={s.v} value={s.v}>
+                    {s.l}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -163,24 +188,6 @@ export function ShopPage() {
             </button>
           </div>
 
-          <fieldset>
-            <legend>Producto</legend>
-            <button type="button" className={`fopt fcheck ${!cats.length ? 'on' : ''}`} aria-pressed={!cats.length} onClick={() => toggleAllCats()}>
-              Todas
-            </button>
-            {STORE_CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`fopt fcheck ${cats.includes(c.id) ? 'on' : ''}`}
-                aria-pressed={cats.includes(c.id)}
-                onClick={() => toggleCat(c.id)}
-              >
-                {c.label}
-              </button>
-            ))}
-          </fieldset>
-
           {subGroups.length > 0 && (
             <fieldset>
               <legend>Categoría</legend>
@@ -223,7 +230,13 @@ export function ShopPage() {
               <legend>Talla</legend>
               <div className="size-chips">
                 {facets.sizes.map((s) => (
-                  <button key={s} type="button" aria-pressed={f.talla === s} className={f.talla === s ? 'on' : ''} onClick={() => setF('talla', f.talla === s ? '' : s)}>
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={f.talla === s}
+                    className={f.talla === s ? 'on' : ''}
+                    onClick={() => setF('talla', f.talla === s ? '' : s)}
+                  >
                     {s}
                   </button>
                 ))}

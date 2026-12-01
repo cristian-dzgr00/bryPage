@@ -291,6 +291,25 @@ describe('cuentas de clientes', () => {
     expect((await b.get('/api/account/me')).body.name).toBe('Ana María Ruiz');
   });
 
+  it('el panel lista los clientes con sus datos y sus pedidos', async () => {
+    const app = makeApp();
+    const a = request.agent(app);
+    await a.post('/api/account/register').send({ name: 'Ana Ruiz', email: 'ana@example.com', password: 'clave-larga-1', phone: '3001234567' });
+    const cookie = await login(app);
+    const pid = (await request(app).post('/api/admin/products').set('Cookie', cookie).set('X-BryBall-Admin', '1').send(product)).body.id;
+    await a.put('/api/account/cart').send({ items: [{ productId: pid, size: '9', qty: 1 }] });
+    await a.post('/api/orders').send({ items: [{ productId: pid, size: '9', qty: 1 }], customer });
+
+    expect((await request(app).get('/api/admin/customers')).status).toBe(401);
+    const list = await request(app).get('/api/admin/customers').set('Cookie', cookie);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({ name: 'Ana Ruiz', email: 'ana@example.com', phone: '3001234567', ordersCount: 1, paidCount: 0, cartItems: 1 });
+    expect(list.body[0].passwordHash).toBeUndefined();
+    const orders = await request(app).get(`/api/admin/customers/${list.body[0].id}/orders`).set('Cookie', cookie);
+    expect(orders.body).toHaveLength(1);
+    expect(orders.body[0].accessToken).toBeUndefined();
+  });
+
   it('la sesión del panel no sirve como sesión de cliente', async () => {
     const app = makeApp();
     const adminCookie = (await login(app)).replace('bb_admin=', 'bb_cliente=');

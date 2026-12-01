@@ -1,4 +1,4 @@
-import type { CartLine, CustomerAccount } from '@bryball/core';
+import type { CartLine, CustomerAccount, CustomerSummary } from '@bryball/core';
 import type { DB } from '../db/database';
 
 interface Row {
@@ -58,6 +58,29 @@ export class CustomersRepository {
       .prepare('UPDATE customers SET name = ?, phone = ?, document_id = ?, city = ?, address = ?, updated_at = ? WHERE id = ?')
       .run(p.name, p.phone, p.documentId, p.city, p.address, new Date().toISOString(), id);
     return this.byId(id);
+  }
+
+  /** Para el panel: todos los clientes con el resumen de sus pedidos, los más recientes primero. */
+  adminList(): CustomerSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT c.*,
+          (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders_count,
+          (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_count,
+          (SELECT COALESCE(SUM(o.total_usd), 0) FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_total,
+          (SELECT MAX(o.created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order,
+          (SELECT items FROM carts k WHERE k.customer_id = c.id) AS cart
+         FROM customers c ORDER BY c.created_at DESC`,
+      )
+      .all() as unknown as (Row & { orders_count: number; paid_count: number; paid_total: number; last_order: string | null; cart: string | null })[];
+    return rows.map((r) => ({
+      ...toAccount(r),
+      ordersCount: r.orders_count,
+      paidCount: r.paid_count,
+      paidTotalUSD: Math.round(r.paid_total * 100) / 100,
+      lastOrderAt: r.last_order,
+      cartItems: r.cart ? (JSON.parse(r.cart) as CartLine[]).reduce((s, l) => s + l.qty, 0) : 0,
+    }));
   }
 
   getCart(id: number): CartLine[] {

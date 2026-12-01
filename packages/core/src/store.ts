@@ -102,6 +102,15 @@ export interface CustomerAccount {
   createdAt: string;
 }
 
+/** Cliente visto desde el panel: sus datos y un resumen de sus compras. */
+export interface CustomerSummary extends CustomerAccount {
+  ordersCount: number;
+  paidCount: number;
+  paidTotalUSD: number;
+  lastOrderAt: string | null;
+  cartItems: number;
+}
+
 /** Línea de la bolsa guardada en la cuenta, con los datos actuales del producto. */
 export interface SavedCartItem extends CartLine {
   slug: string;

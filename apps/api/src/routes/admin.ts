@@ -5,6 +5,7 @@ import express, { Router } from 'express';
 import multer from 'multer';
 import { requireAdmin, SESSION_COOKIE } from '../middleware/admin';
 import { rateLimit } from '../middleware/rateLimit';
+import type { CustomersRepository } from '../repositories/customersRepository';
 import type { OrdersRepository, SettingsRepository } from '../repositories/ordersRepository';
 import type { ProductsRepository } from '../repositories/productsRepository';
 import type { SubcategoriesRepository } from '../repositories/subcategoriesRepository';
@@ -16,6 +17,7 @@ export interface AdminDeps {
   auth: AdminAuth | null;
   products: ProductsRepository;
   subcategories: SubcategoriesRepository;
+  customers: CustomersRepository;
   orders: OrdersRepository;
   settings: SettingsRepository;
   uploadsDir: string;
@@ -137,6 +139,17 @@ export function adminRouter(d: AdminDeps): Router {
       paths.push(`/uploads/${name}`);
     }
     res.status(201).json({ paths });
+  });
+
+  // ── Clientes ──
+  r.get('/customers', (_req, res) => res.json(d.customers.adminList()));
+  r.get('/customers/:id/orders', (req, res) => {
+    const id = Number(req.params.id);
+    if (!d.customers.byId(id)) {
+      res.status(404).json({ error: 'not_found', message: 'Cliente no encontrado' });
+      return;
+    }
+    res.json(d.orders.byCustomer(id).map(publicOrder));
   });
 
   // ── Pedidos y ajustes ──

@@ -1,4 +1,4 @@
-import type { CartLine, Customer, CustomerAccount, Order, Product, PublicProduct, QuoteInput, SavedCartItem, StoreCategory, Subcategory } from '@bryball/core';
+import type { CartLine, Customer, CustomerAccount, CustomerSummary, Order, Product, PublicProduct, QuoteInput, SavedCartItem, StoreCategory, Subcategory } from '@bryball/core';
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -129,6 +129,8 @@ export const api = {
     renameCategory: (id: number, name: string) =>
       request<Subcategory>(`/admin/categories/${id}`, { method: 'PUT', headers: ADMIN, body: JSON.stringify({ name }) }),
     deleteCategory: (id: number) => request<void>(`/admin/categories/${id}`, { method: 'DELETE', headers: ADMIN }),
+    customers: () => request<CustomerSummary[]>('/admin/customers'),
+    customerOrders: (id: number) => request<PublicOrder[]>(`/admin/customers/${id}/orders`),
     orders: () => request<PublicOrder[]>('/admin/orders'),
     settings: () => request<{ trm: number }>('/admin/settings'),
     saveSettings: (trm: number) => request<{ trm: number }>('/admin/settings', { method: 'PUT', headers: ADMIN, body: JSON.stringify({ trm }) }),

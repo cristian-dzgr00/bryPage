@@ -138,7 +138,12 @@
 .shop { padding: 28px var(--pad) 80px; max-width: calc(var(--max) + 2 * var(--pad)); }
 .shop-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
 .shop-head h1 { font-size: clamp(32px, 4vw, 52px); text-transform: uppercase; letter-spacing: -0.03em; margin: 6px 0 4px; }
-.shop-tools { display: flex; gap: 10px; align-items: center; }
+.shop-tools { display: grid; gap: 10px; justify-items: end; }
+.shop-tools-row { display: flex; gap: 10px; align-items: center; }
+.shop-search { display: flex; align-items: center; gap: 8px; width: min(380px, 100%); padding: 4px 4px 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--muted); transition: border-color 0.2s, box-shadow 0.2s; }
+.shop-search:focus-within { border-color: var(--jet); box-shadow: 0 0 0 4px rgb(17 17 17 / 0.08); }
+.shop-search input { flex: 1; min-width: 0; min-height: 38px; border: 0; background: none; font-size: 15px; color: var(--ink); outline: none; }
+.shop-search .btn { min-height: 38px; padding: 0 16px; }
 .filters-toggle { display: none; }
 .badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--red); color: var(--white); font-size: 12px; }
 .sort select { min-height: 46px; padding: 0 40px 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--white); font-weight: 600; font-size: 14px; cursor: pointer; }

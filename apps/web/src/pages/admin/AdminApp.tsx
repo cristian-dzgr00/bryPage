@@ -5,6 +5,7 @@ import { Logo } from '../../components/Logo';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { api, ApiError } from '../../lib/api';
 import { CategoriesAdmin } from './CategoriesAdmin';
+import { CustomersAdmin } from './CustomersAdmin';
 import { OrdersAdmin } from './OrdersAdmin';
 import { ProductEditor } from './ProductEditor';
 import { ProductsAdmin } from './ProductsAdmin';
@@ -51,6 +52,9 @@ export default function AdminApp() {
           <NavLink to="/admin/categorias">
             <Icon name="filter" size={20} /> Categorías
           </NavLink>
+          <NavLink to="/admin/clientes">
+            <Icon name="user" size={20} /> Clientes
+          </NavLink>
           <NavLink to="/admin/pedidos">
             <Icon name="receipt" size={20} /> Pedidos
           </NavLink>
@@ -74,6 +78,7 @@ export default function AdminApp() {
           <Route path="productos/nuevo" element={<ProductEditor />} />
           <Route path="productos/:id" element={<ProductEditor />} />
           <Route path="categorias" element={<CategoriesAdmin />} />
+          <Route path="clientes" element={<CustomersAdmin />} />
           <Route path="pedidos" element={<OrdersAdmin />} />
           <Route path="ajustes" element={<SettingsAdmin />} />
         </Routes>
