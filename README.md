@@ -38,6 +38,8 @@ bryPage/
 
 ## Seguridad
 
+- Panel: usuarios guardados en la base (administrador y trabajadores). El primer administrador se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; después se manejan desde Configuración y Usuarios. Cambiar la contraseña o quitar el acceso cierra las sesiones abiertas de ese usuario. Los trabajadores no ven Usuarios ni Ajustes.
+
 - Cuentas de clientes: contraseñas con scrypt, sesión en cookie HttpOnly `bb_cliente` (SameSite=Lax, 30 días) firmada con una clave distinta a la del panel. La bolsa se guarda en la cuenta y cada pedido queda asociado al cliente.
 
 - **Precios y stock se calculan en el servidor**: el navegador solo envía producto, talla y cantidad.

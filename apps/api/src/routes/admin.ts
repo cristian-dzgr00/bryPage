@@ -3,18 +3,33 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { Router } from 'express';
 import multer from 'multer';
-import { requireAdmin, SESSION_COOKIE } from '../middleware/admin';
+import { adminSubject, requireAdmin, requireOwner, SESSION_COOKIE } from '../middleware/admin';
+import type { AdminUsersRepository } from '../repositories/adminUsersRepository';
 import { rateLimit } from '../middleware/rateLimit';
 import type { CustomersRepository } from '../repositories/customersRepository';
 import type { OrdersRepository, SettingsRepository } from '../repositories/ordersRepository';
 import type { ProductsRepository } from '../repositories/productsRepository';
 import type { SubcategoriesRepository } from '../repositories/subcategoriesRepository';
-import { safeEqual, signSession, verifyPassword, type AdminAuth } from '../services/auth';
-import { LoginSchema, ProductInputSchema, SettingsSchema, SubcategoryInputSchema, SubcategoryRenameSchema } from '../schemas';
+import { hashPassword, signSession, verifyPassword } from '../services/auth';
+import {
+  AdminPasswordSchema,
+  AdminUserCreateSchema,
+  AdminUserUpdateSchema,
+  LoginSchema,
+  MyEmailSchema,
+  MyPasswordSchema,
+  ProductInputSchema,
+  SettingsSchema,
+  SubcategoryInputSchema,
+  SubcategoryRenameSchema,
+} from '../schemas';
+import type { AdminUser } from '@bryball/core';
 import { publicOrder } from './orders';
 
 export interface AdminDeps {
-  auth: AdminAuth | null;
+  users: AdminUsersRepository;
+  /** Clave con la que se firman las sesiones del panel. */
+  key: string;
   products: ProductsRepository;
   subcategories: SubcategoriesRepository;
   customers: CustomersRepository;
@@ -35,26 +50,33 @@ function sniffImage(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
 
 export function adminRouter(d: AdminDeps): Router {
   const r = Router();
-  const guard = requireAdmin(d.auth);
+  const guard = requireAdmin(d.users, d.key);
+  // Hash de relleno: el login tarda lo mismo exista o no el correo
+  const dummyHash = hashPassword('bryball-panel-no-existe');
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 8 } });
   mkdirSync(d.uploadsDir, { recursive: true });
 
   const cookie = (value: string, maxAge: number) =>
     `${SESSION_COOKIE}=${encodeURIComponent(value)}; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${d.secureCookies ? '; Secure' : ''}`;
 
+  const setSession = (res: express.Response, id: number, version: number) =>
+    res.setHeader('Set-Cookie', cookie(signSession(adminSubject(id, version), d.key), 12 * 3600));
+  const me = (res: express.Response) => res.locals.adminUser as AdminUser;
+
   r.post('/login', rateLimit({ windowMs: 15 * 60_000, max: 10 }), express.json({ limit: '4kb' }), (req, res) => {
-    if (!d.auth) {
+    if (!d.users.count()) {
       res.status(503).json({ error: 'admin_disabled', message: 'El panel no está configurado en el servidor.' });
       return;
     }
     const { email, password } = LoginSchema.parse(req.body);
-    const ok = safeEqual(email.toLowerCase(), d.auth.email) && verifyPassword(password, d.auth.passwordHash);
+    const found = d.users.credentials(email);
+    const ok = verifyPassword(password, found?.passwordHash ?? dummyHash) && !!found && found.user.active;
     if (!ok) {
       res.status(401).json({ error: 'invalid_credentials', message: 'Correo o contraseña incorrectos.' });
       return;
     }
-    res.setHeader('Set-Cookie', cookie(signSession(d.auth.email, d.auth.secret), 12 * 3600));
-    res.json({ email: d.auth.email });
+    setSession(res, found.user.id, found.version);
+    res.json(found.user);
   });
 
   r.post('/logout', (_req, res) => {
@@ -63,7 +85,81 @@ export function adminRouter(d: AdminDeps): Router {
   });
 
   r.use(guard);
-  r.get('/me', (_req, res) => res.json({ email: res.locals.admin }));
+  r.get('/me', (_req, res) => res.json(me(res)));
+
+  // ── Mi cuenta: cambiar correo o contraseña (pide la contraseña actual) ──
+  r.put('/me/email', express.json({ limit: '4kb' }), (req, res) => {
+    const { email, currentPassword } = MyEmailSchema.parse(req.body);
+    const u = me(res);
+    if (!verifyPassword(currentPassword, d.users.passwordHash(u.id) ?? dummyHash)) {
+      res.status(400).json({ error: 'wrong_password', message: 'La contraseña actual no es correcta.' });
+      return;
+    }
+    if (d.users.emailTaken(email, u.id)) {
+      res.status(409).json({ error: 'email_taken', message: 'Ese correo ya lo usa otro usuario del panel.' });
+      return;
+    }
+    res.json(d.users.setEmail(u.id, email));
+  });
+  r.put('/me/password', express.json({ limit: '4kb' }), (req, res) => {
+    const { currentPassword, newPassword } = MyPasswordSchema.parse(req.body);
+    const u = me(res);
+    if (!verifyPassword(currentPassword, d.users.passwordHash(u.id) ?? dummyHash)) {
+      res.status(400).json({ error: 'wrong_password', message: 'La contraseña actual no es correcta.' });
+      return;
+    }
+    d.users.setPassword(u.id, hashPassword(newPassword));
+    // Se cierran las demás sesiones; esta sigue abierta con un token nuevo
+    setSession(res, u.id, d.users.version(u.id));
+    res.json({ ok: true });
+  });
+
+  // ── Usuarios del panel (solo el administrador) ──
+  r.get('/users', requireOwner, (_req, res) => res.json(d.users.list()));
+  r.post('/users', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
+    const { name, email, role, password } = AdminUserCreateSchema.parse(req.body);
+    if (d.users.emailTaken(email)) {
+      res.status(409).json({ error: 'email_taken', message: 'Ya existe un usuario con ese correo.' });
+      return;
+    }
+    res.status(201).json(d.users.create({ name, email, role, passwordHash: hashPassword(password) }));
+  });
+  r.put('/users/:id', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
+    const id = Number(req.params.id);
+    const input = AdminUserUpdateSchema.parse(req.body);
+    const cur = d.users.byId(id);
+    if (!cur) {
+      res.status(404).json({ error: 'not_found', message: 'Usuario no encontrado' });
+      return;
+    }
+    if (id === me(res).id && (!input.active || input.role !== 'owner')) {
+      res.status(400).json({ error: 'self', message: 'No puedes quitarte el acceso de administrador a ti mismo.' });
+      return;
+    }
+    res.json(d.users.update(id, input));
+  });
+  r.put('/users/:id/password', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
+    const id = Number(req.params.id);
+    if (!d.users.byId(id)) {
+      res.status(404).json({ error: 'not_found', message: 'Usuario no encontrado' });
+      return;
+    }
+    d.users.setPassword(id, hashPassword(AdminPasswordSchema.parse(req.body).password));
+    if (id === me(res).id) setSession(res, id, d.users.version(id));
+    res.json({ ok: true });
+  });
+  r.delete('/users/:id', requireOwner, (req, res) => {
+    const id = Number(req.params.id);
+    if (id === me(res).id) {
+      res.status(400).json({ error: 'self', message: 'No puedes eliminar tu propio usuario.' });
+      return;
+    }
+    if (!d.users.remove(id)) {
+      res.status(404).json({ error: 'not_found', message: 'Usuario no encontrado' });
+      return;
+    }
+    res.status(204).end();
+  });
 
   // ── Productos ──
   r.get('/products', (_req, res) => res.json(d.products.listAll()));
@@ -155,7 +251,7 @@ export function adminRouter(d: AdminDeps): Router {
   // ── Pedidos y ajustes ──
   r.get('/orders', (_req, res) => res.json(d.orders.list().map(publicOrder)));
   r.get('/settings', (_req, res) => res.json({ trm: d.trm() }));
-  r.put('/settings', express.json({ limit: '4kb' }), (req, res) => {
+  r.put('/settings', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
     const { trm } = SettingsSchema.parse(req.body);
     d.settings.set('trm', String(trm));
     res.json({ trm });

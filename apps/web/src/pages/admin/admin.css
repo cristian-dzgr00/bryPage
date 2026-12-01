@@ -9,6 +9,9 @@
 .admin-user { margin-top: auto; display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: rgb(255 255 255 / 0.06); font-size: 13px; }
 .admin-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bdbdbd; }
 .admin-user a { color: var(--white); }
+.admin-user .admin-config { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; margin: -4px -6px 2px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; }
+.admin-user .admin-config:hover, .admin-user .admin-config.active { background: rgb(255 255 255 / 0.1); }
+.admin-user strong { color: var(--white); }
 .admin-user .link-btn { color: #ff8a9b; display: inline-flex; align-items: center; gap: 6px; }
 .admin-main { padding: 28px clamp(16px, 3vw, 40px) 64px; min-width: 0; }
 .admin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 22px; }
@@ -75,6 +78,19 @@
 .cust-orders li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .cust-orders .order-id { font-size: 12px; }
 
+/* Configuración y usuarios */
+.config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 900px; align-items: start; }
+.users-admin { display: grid; gap: 18px; max-width: 980px; }
+.users-admin .admin-head { margin-bottom: 0; }
+.pass-row { display: flex; gap: 8px; align-items: center; }
+.pass-row input { flex: 1; font-family: ui-monospace, Menlo, monospace; }
+.user-tags { display: flex; gap: 6px; margin-top: 6px; }
+.pill.off { background: var(--gray-1); color: var(--gray-8); }
+.cat-list li.is-off strong { color: var(--muted); }
+.cat-edit select { min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; background: var(--white); }
+.cat-list li small { display: block; }
+.you { font-style: normal; font-weight: 500; font-size: 13px; color: var(--muted); }
+
 /* Pedidos */
 .orders { display: grid; gap: 10px; }
 .order-row { overflow: hidden; }
@@ -103,6 +119,8 @@
   .admin-side nav a { flex: 1 0 auto; justify-content: center; padding: 10px 12px; white-space: nowrap; font-size: 14px; gap: 6px; }
   .admin-user { margin: 0; padding: 0; background: none; display: flex; align-items: center; }
   .admin-user span, .admin-user a { display: none; }
+  .admin-user a.admin-config { display: inline-flex; margin: 0; }
+  .admin-user { gap: 10px; }
   .editor-grid, .order-detail { grid-template-columns: 1fr; }
   .editor-side { position: static; }
   .order-sum { grid-template-columns: 1fr auto; }

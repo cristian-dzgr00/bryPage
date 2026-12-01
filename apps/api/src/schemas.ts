@@ -145,3 +145,20 @@ export const CartSchema = z.object({
     .array(z.object({ productId: z.number().int().positive(), size: z.string().trim().min(1).max(20), qty: z.number().int().min(1).max(20) }))
     .max(50),
 });
+
+// ── Usuarios del panel ──────────────────────────────────
+const adminPassword = z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(100);
+const adminRole = z.enum(['owner', 'staff']);
+export const AdminUserCreateSchema = z.object({
+  name: z.string().trim().min(2, 'Escribe el nombre').max(80),
+  email: z.email('Correo no válido').max(120).transform((v) => v.trim().toLowerCase()),
+  role: adminRole.default('staff'),
+  password: adminPassword,
+});
+export const AdminUserUpdateSchema = z.object({ name: z.string().trim().min(2).max(80), role: adminRole, active: z.boolean() });
+export const AdminPasswordSchema = z.object({ password: adminPassword });
+export const MyEmailSchema = z.object({
+  email: z.email('Correo no válido').max(120).transform((v) => v.trim().toLowerCase()),
+  currentPassword: z.string().min(1).max(100),
+});
+export const MyPasswordSchema = z.object({ currentPassword: z.string().min(1).max(100), newPassword: adminPassword });

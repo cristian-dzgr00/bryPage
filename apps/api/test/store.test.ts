@@ -77,6 +77,59 @@ describe('sesión de administrador', () => {
   });
 });
 
+describe('usuarios del panel', () => {
+  const H = { 'X-BryBall-Admin': '1' };
+
+  it('el administrador cambia su correo y su contraseña; la sesión vieja se cierra', async () => {
+    const app = makeApp();
+    const a = request.agent(app);
+    await a.post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' });
+    const other = request.agent(app);
+    await other.post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' });
+
+    expect((await a.get('/api/admin/me')).body).toMatchObject({ email: ADMIN.email, role: 'owner' });
+    expect((await a.put('/api/admin/me/email').set(H).send({ email: 'nuevo@bryball.co', currentPassword: 'mala' })).status).toBe(400);
+    expect((await a.put('/api/admin/me/email').set(H).send({ email: 'nuevo@bryball.co', currentPassword: 'clave-super-segura' })).body.email).toBe('nuevo@bryball.co');
+
+    expect((await a.put('/api/admin/me/password').set(H).send({ currentPassword: 'clave-super-segura', newPassword: 'corta' })).status).toBe(400);
+    expect((await a.put('/api/admin/me/password').set(H).send({ currentPassword: 'clave-super-segura', newPassword: 'otra-clave-segura' })).status).toBe(200);
+    // Esta sesión sigue abierta; la del otro navegador se cierra
+    expect((await a.get('/api/admin/me')).status).toBe(200);
+    expect((await other.get('/api/admin/me')).status).toBe(401);
+    expect((await request(app).post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' })).status).toBe(401);
+    expect((await request(app).post('/api/admin/login').send({ email: 'nuevo@bryball.co', password: 'otra-clave-segura' })).status).toBe(200);
+  });
+
+  it('el administrador crea trabajadores; ellos no ven Usuarios ni cambian Ajustes', async () => {
+    const app = makeApp();
+    const owner = request.agent(app);
+    await owner.post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' });
+    const created = await owner.post('/api/admin/users').set(H).send({ name: 'Juan', email: 'juan@bryball.co', password: 'clave-de-juan-1' });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ role: 'staff', active: true });
+    expect(created.body.passwordHash).toBeUndefined();
+    expect((await owner.post('/api/admin/users').set(H).send({ name: 'Otro', email: 'JUAN@bryball.co', password: 'clave-de-juan-1' })).status).toBe(409);
+
+    const juan = request.agent(app);
+    expect((await juan.post('/api/admin/login').send({ email: 'juan@bryball.co', password: 'clave-de-juan-1' })).status).toBe(200);
+    expect((await juan.get('/api/admin/products')).status).toBe(200);
+    expect((await juan.get('/api/admin/users')).status).toBe(403);
+    expect((await juan.put('/api/admin/settings').set(H).send({ trm: 4100 })).status).toBe(403);
+    expect((await owner.get('/api/admin/users')).body).toHaveLength(2);
+
+    // Desactivarlo le cierra la sesión y ya no puede entrar
+    await owner.put(`/api/admin/users/${created.body.id}`).set(H).send({ name: 'Juan', role: 'staff', active: false });
+    expect((await juan.get('/api/admin/products')).status).toBe(401);
+    expect((await request(app).post('/api/admin/login').send({ email: 'juan@bryball.co', password: 'clave-de-juan-1' })).status).toBe(401);
+
+    // El administrador no puede quitarse el acceso ni borrarse
+    const meId = (await owner.get('/api/admin/me')).body.id;
+    expect((await owner.put(`/api/admin/users/${meId}`).set(H).send({ name: 'Yo', role: 'staff', active: true })).status).toBe(400);
+    expect((await owner.delete(`/api/admin/users/${meId}`).set(H)).status).toBe(400);
+    expect((await owner.delete(`/api/admin/users/${created.body.id}`).set(H)).status).toBe(204);
+  });
+});
+
 describe('productos', () => {
   let app: ReturnType<typeof makeApp>;
   let cookie: string;

@@ -82,6 +82,18 @@ const MIGRATIONS: string[] = [
   );
   ALTER TABLE orders ADD COLUMN customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL;
   CREATE INDEX idx_orders_customer ON orders(customer_id, created_at);`,
+  // v4: usuarios del panel (administrador y trabajadores)
+  `CREATE TABLE admin_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'staff')),
+    password_hash TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    session_version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );`,
 ];
 
 /** Abre la base SQLite (archivo o ':memory:') y aplica las migraciones pendientes. */

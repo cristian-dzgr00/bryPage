@@ -90,6 +90,19 @@ export interface Customer {
   notes?: string;
 }
 
+/** Persona con acceso al panel. El administrador maneja todo; el trabajador no ve Usuarios ni Ajustes. */
+export type AdminRole = 'owner' | 'staff';
+export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = { owner: 'Administrador', staff: 'Trabajador' };
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: AdminRole;
+  active: boolean;
+  createdAt: string;
+}
+
 /** Cuenta de cliente (sin contraseña). */
 export interface CustomerAccount {
   id: number;

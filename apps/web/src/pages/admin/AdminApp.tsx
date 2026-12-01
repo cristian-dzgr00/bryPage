@@ -1,18 +1,21 @@
+import { ADMIN_ROLE_LABEL, type AdminUser } from '@bryball/core';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { Logo } from '../../components/Logo';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { api, ApiError } from '../../lib/api';
+import { AccountSettings } from './AccountSettings';
 import { CategoriesAdmin } from './CategoriesAdmin';
 import { CustomersAdmin } from './CustomersAdmin';
 import { OrdersAdmin } from './OrdersAdmin';
 import { ProductEditor } from './ProductEditor';
 import { ProductsAdmin } from './ProductsAdmin';
 import { SettingsAdmin } from './SettingsAdmin';
+import { UsersAdmin } from './UsersAdmin';
 import './admin.css';
 
-type Session = { state: 'checking' } | { state: 'out'; disabled?: boolean } | { state: 'in'; email: string };
+type Session = { state: 'checking' } | { state: 'out'; disabled?: boolean } | { state: 'in'; user: AdminUser };
 
 /** Panel de administración: inicio de sesión y gestión de productos, pedidos y ajustes. */
 export default function AdminApp() {
@@ -26,13 +29,17 @@ export default function AdminApp() {
     document.head.appendChild(robots);
     api.admin
       .me()
-      .then((m) => setSession({ state: 'in', email: m.email }))
+      .then((user) => setSession({ state: 'in', user }))
       .catch((e) => setSession({ state: 'out', disabled: e instanceof ApiError && e.status === 503 }));
     return () => robots.remove();
   }, []);
 
   if (session.state === 'checking') return <div className="admin-loading">Cargando panel…</div>;
-  if (session.state === 'out') return <Login disabled={session.disabled} onIn={(email) => setSession({ state: 'in', email })} />;
+  if (session.state === 'out') return <Login disabled={session.disabled} onIn={(user) => setSession({ state: 'in', user })} />;
+
+  const user = session.user;
+  const owner = user.role === 'owner';
+  const setUser = (u: AdminUser) => setSession({ state: 'in', user: u });
 
   const logout = async () => {
     await api.admin.logout().catch(() => undefined);
@@ -58,12 +65,26 @@ export default function AdminApp() {
           <NavLink to="/admin/pedidos">
             <Icon name="receipt" size={20} /> Pedidos
           </NavLink>
-          <NavLink to="/admin/ajustes">
-            <Icon name="calculator" size={20} /> Ajustes
-          </NavLink>
+          {owner && (
+            <>
+              <NavLink to="/admin/ajustes">
+                <Icon name="calculator" size={20} /> Ajustes
+              </NavLink>
+              <NavLink to="/admin/usuarios">
+                <Icon name="shield" size={20} /> Usuarios
+              </NavLink>
+            </>
+          )}
         </nav>
         <div className="admin-user">
-          <span title={session.email}>{session.email}</span>
+          <NavLink to="/admin/configuracion" className="admin-config">
+            <Icon name="lock" size={16} /> Configuración
+          </NavLink>
+          <span title={user.email}>
+            <strong>{user.name}</strong>
+            {user.name !== ADMIN_ROLE_LABEL[user.role] && ` · ${ADMIN_ROLE_LABEL[user.role]}`}
+          </span>
+          <span title={user.email}>{user.email}</span>
           <a href="/" target="_blank" rel="noopener">
             Ver tienda
           </a>
@@ -80,14 +101,17 @@ export default function AdminApp() {
           <Route path="categorias" element={<CategoriesAdmin />} />
           <Route path="clientes" element={<CustomersAdmin />} />
           <Route path="pedidos" element={<OrdersAdmin />} />
-          <Route path="ajustes" element={<SettingsAdmin />} />
+          {owner && <Route path="ajustes" element={<SettingsAdmin />} />}
+          {owner && <Route path="usuarios" element={<UsersAdmin me={user} />} />}
+          <Route path="configuracion" element={<AccountSettings user={user} onChange={setUser} />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </main>
     </div>
   );
 }
 
-function Login({ onIn, disabled }: { onIn: (email: string) => void; disabled?: boolean }) {
+function Login({ onIn, disabled }: { onIn: (user: AdminUser) => void; disabled?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
@@ -99,7 +123,7 @@ function Login({ onIn, disabled }: { onIn: (email: string) => void; disabled?: b
     setError('');
     try {
       const r = await api.admin.login(String(fd.get('email')), String(fd.get('password')));
-      onIn(r.email);
+      onIn(r);
       nav('/admin');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.');

@@ -11,7 +11,9 @@ import { OrdersRepository, SettingsRepository } from './repositories/ordersRepos
 import { CustomersRepository } from './repositories/customersRepository';
 import { SubcategoriesRepository } from './repositories/subcategoriesRepository';
 import { ProductsRepository } from './repositories/productsRepository';
+import { adminKey } from './middleware/admin';
 import { customerKey } from './middleware/customer';
+import { AdminUsersRepository } from './repositories/adminUsersRepository';
 import { accountRouter } from './routes/account';
 import { adminRouter } from './routes/admin';
 import { configRouter } from './routes/config';
@@ -54,6 +56,9 @@ export function createApp(deps: AppDeps): Express {
   const subcategories = new SubcategoriesRepository(deps.db);
   const customers = new CustomersRepository(deps.db);
   const ckey = customerKey(deps.sessionSecret);
+  const adminUsers = new AdminUsersRepository(deps.db);
+  // La primera vez, el administrador se crea con ADMIN_EMAIL y ADMIN_PASSWORD; luego se maneja desde el panel
+  if (!adminUsers.count() && deps.admin) adminUsers.create({ name: 'Administrador', email: deps.admin.email, role: 'owner', passwordHash: deps.admin.passwordHash });
   const orders = new OrdersRepository(deps.db);
   const settings = new SettingsRepository(deps.db);
   const service = new OrdersService(deps.db, products, orders);
@@ -83,7 +88,7 @@ export function createApp(deps: AppDeps): Express {
 
   // El webhook necesita el cuerpo crudo para verificar la firma: va antes del parser JSON
   app.use('/api/payments', rateLimit({ windowMs: 60_000, max: 120 }), paymentsRouter(deps.db, deps.bold, service, !!deps.boldTestMode));
-  app.use('/api/admin', adminRouter({ auth: deps.admin, products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
+  app.use('/api/admin', adminRouter({ users: adminUsers, key: adminKey(deps.sessionSecret), products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
 
   app.use(express.json({ limit: '32kb' }));
   app.use('/uploads', express.static(resolve(deps.uploadsDir), { maxAge: '30d', immutable: true, index: false, fallthrough: false }));

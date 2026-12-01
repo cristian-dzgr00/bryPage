@@ -1,4 +1,4 @@
-import type { CartLine, Customer, CustomerAccount, CustomerSummary, Order, Product, PublicProduct, QuoteInput, SavedCartItem, StoreCategory, Subcategory } from '@bryball/core';
+import type { AdminRole, AdminUser, CartLine, Customer, CustomerAccount, CustomerSummary, Order, Product, PublicProduct, QuoteInput, SavedCartItem, StoreCategory, Subcategory } from '@bryball/core';
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -110,9 +110,21 @@ export const api = {
   },
 
   admin: {
-    login: (email: string, password: string) => request<{ email: string }>('/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    login: (email: string, password: string) => request<AdminUser>('/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
     logout: () => request<{ ok: true }>('/admin/logout', { method: 'POST' }),
-    me: () => request<{ email: string }>('/admin/me'),
+    me: () => request<AdminUser>('/admin/me'),
+    changeMyEmail: (email: string, currentPassword: string) =>
+      request<AdminUser>('/admin/me/email', { method: 'PUT', headers: ADMIN, body: JSON.stringify({ email, currentPassword }) }),
+    changeMyPassword: (currentPassword: string, newPassword: string) =>
+      request<{ ok: true }>('/admin/me/password', { method: 'PUT', headers: ADMIN, body: JSON.stringify({ currentPassword, newPassword }) }),
+    users: () => request<AdminUser[]>('/admin/users'),
+    createUser: (data: { name: string; email: string; role: AdminRole; password: string }) =>
+      request<AdminUser>('/admin/users', { method: 'POST', headers: ADMIN, body: JSON.stringify(data) }),
+    updateUser: (id: number, data: { name: string; role: AdminRole; active: boolean }) =>
+      request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', headers: ADMIN, body: JSON.stringify(data) }),
+    resetUserPassword: (id: number, password: string) =>
+      request<{ ok: true }>(`/admin/users/${id}/password`, { method: 'PUT', headers: ADMIN, body: JSON.stringify({ password }) }),
+    deleteUser: (id: number) => request<void>(`/admin/users/${id}`, { method: 'DELETE', headers: ADMIN }),
     products: () => request<Product[]>('/admin/products'),
     product: (id: number) => request<Product>(`/admin/products/${id}`),
     saveProduct: (data: ProductForm, id?: number) =>
