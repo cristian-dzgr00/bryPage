@@ -1,0 +1,48 @@
+.how { background: var(--white); }
+.timeline {
+  position: relative; list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px);
+}
+/* Línea que une las etapas: se dibuja al entrar en pantalla */
+.timeline::before, .timeline::after {
+  content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 36px; height: 2px; border-radius: 2px;
+}
+.timeline::before { background: var(--line); }
+.timeline::after { background: var(--red); transform-origin: left; transform: scaleX(1); }
+.reveal-on .timeline[data-reveal='line'] { opacity: 1; transform: none; }
+.reveal-on .timeline[data-reveal='line']::after { transform: scaleX(0); transition: transform 1.4s var(--ease) 0.3s; }
+.reveal-on .timeline[data-reveal='line'].is-visible::after { transform: scaleX(1); }
+
+.tl-step { position: relative; display: grid; justify-items: center; text-align: center; gap: 10px; }
+.tl-marker { position: relative; z-index: 1; padding: 0 10px; background: var(--white); }
+.tl-icon {
+  display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%;
+  background: var(--jet); color: var(--white); box-shadow: 0 0 0 8px var(--white), 0 0 0 9px var(--line);
+  transition: background 0.3s, transform 0.4s var(--ease);
+}
+.tl-step:hover .tl-icon { background: var(--red); transform: translateY(-4px) rotate(-6deg); }
+.tl-num {
+  font-family: var(--font-display); font-weight: 800; font-size: 64px; line-height: 1; letter-spacing: -0.04em;
+  color: transparent; -webkit-text-stroke: 1.5px var(--border); margin-top: 6px;
+  transition: -webkit-text-stroke-color 0.3s;
+}
+.tl-step:hover .tl-num { -webkit-text-stroke-color: var(--red); }
+.tl-step h3 { margin-top: -8px; }
+.tl-step p { color: var(--muted); font-size: 15px; max-width: 30ch; }
+.how-cta { display: flex; justify-content: center; margin-top: clamp(36px, 5vw, 56px); }
+
+@media (max-width: 860px) {
+  .timeline { grid-template-columns: 1fr; gap: 28px; }
+  .timeline::before, .timeline::after { left: 35px; right: auto; top: 36px; bottom: 36px; width: 2px; height: auto; }
+  .timeline::after { transform-origin: top; }
+  .reveal-on .timeline[data-reveal='line']::after { transform: scaleY(0); }
+  .reveal-on .timeline[data-reveal='line'].is-visible::after { transform: scaleY(1); }
+  .tl-step {
+    grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: 'm h' 'm p'; justify-items: start; text-align: left;
+    column-gap: 20px; row-gap: 4px; align-items: start;
+  }
+  .tl-marker { grid-area: m; padding: 0; background: none; }
+  .tl-num { display: none; }
+  .tl-step h3 { grid-area: h; margin: 10px 0 0; }
+  .tl-step p { grid-area: p; }
+}

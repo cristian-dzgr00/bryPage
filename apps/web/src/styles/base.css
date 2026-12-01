@@ -1,0 +1,79 @@
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 12px); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--fs-body) / 1.6 var(--font-body);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.08; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h1 { font-size: var(--fs-hero); font-weight: 800; }
+h2 { font-size: var(--fs-h2); font-weight: 800; }
+h3 { font-size: var(--fs-h3); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+p { margin: 0; }
+
+.wrap { max-width: var(--max); margin-inline: auto; }
+.band { position: relative; padding: clamp(64px, 8vw, 112px) var(--pad); }
+.band.alt { background: var(--off); }
+.band.dark { background: var(--jet); color: var(--white); }
+.kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--red); }
+.kicker::before { content: ''; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
+.dark .kicker { color: #ff5a72; }
+.section-head { display: grid; gap: 14px; max-width: 680px; margin-bottom: clamp(32px, 4vw, 52px); }
+.section-head p { color: var(--muted); font-size: 18px; }
+.dark .section-head p { color: #b5b5b5; }
+.section-head.center { margin-inline: auto; text-align: center; justify-items: center; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Botones ───────────────────────────── */
+.btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 50px; padding: 0 26px; border-radius: 999px; border: 2px solid transparent;
+  font-weight: 700; font-size: 15px; letter-spacing: 0.02em; text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s var(--ease), box-shadow 0.25s;
+}
+.btn svg { width: 18px; height: 18px; flex: none; transition: transform 0.25s var(--ease); }
+.btn:hover svg.arrow { transform: translateX(4px); }
+.btn:active { transform: scale(0.98); }
+.btn-red { background: var(--red); color: var(--white); }
+.btn-red:hover { background: var(--red-hover); box-shadow: var(--shadow-red); }
+.btn-outline { border-color: currentColor; background: transparent; }
+.btn-outline:hover { background: var(--white); color: var(--jet); border-color: var(--white); }
+.btn-dark { background: var(--jet); color: var(--white); }
+.btn-dark:hover { background: var(--black); }
+.btn-wa { background: var(--whatsapp); color: #0b3d1f; }
+.btn-wa:hover { filter: brightness(0.95); }
+.btn[disabled] { opacity: 0.6; cursor: progress; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--red); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 6px; }
+.dark :focus-visible { outline-color: var(--white); }
+
+/* ── Tablas ────────────────────────────── */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 16px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: none; }
+@media (max-width: 640px) {
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .stack td { display: flex; justify-content: space-between; gap: 16px; border: 0; padding: 4px 16px; text-align: right !important; }
+  .stack td::before { content: attr(data-l); color: var(--muted); font-size: 13px; text-align: left; }
+  .stack td:first-child { display: block; text-align: left !important; }
+  .stack td:first-child::before { content: none; }
+}
+
+.skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 8px; background: var(--red); color: var(--white); font-weight: 700; }
+.skip:focus { top: 12px; }
+
+/* Sin flechas nativas en los campos numéricos: se usan los botones − y + */
+input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

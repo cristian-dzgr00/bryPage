@@ -1,0 +1,36 @@
+.taxes { background: var(--white); }
+.tax-layout { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+.tax-aside { position: sticky; top: calc(var(--header-h) + 24px); }
+.tax-highlight { display: grid; gap: 6px; padding: 24px; border-radius: var(--r-lg); background: var(--jet); color: var(--white); }
+.tax-highlight .big { font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, 5vw, 60px); line-height: 1; color: var(--white); letter-spacing: -0.03em; }
+.tax-highlight .big::after { content: ''; display: block; width: 48px; height: 4px; margin-top: 12px; background: var(--red); border-radius: 4px; }
+.tax-highlight p { color: #c4c4c4; }
+
+.tax-main { display: grid; gap: 24px; }
+.tax-table { overflow: hidden; }
+.tax-table th:last-child, .tax-table td:last-child { text-align: right; }
+.tax-table tbody tr { transition: background 0.2s; }
+.tax-table tbody tr:hover { background: var(--off); }
+.tax-table tbody tr:last-child td { border-bottom: 0; }
+.row-note { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.tag { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; white-space: nowrap; background: var(--gray-1); }
+.tag.ok { background: #dcf3e4; color: #11753a; }
+.tag.tax { background: var(--red-soft); color: var(--red-deep); }
+.tag.big { font-size: 15px; padding: 6px 14px; }
+.tag.big.tax { background: var(--red); color: var(--white); }
+.tag.big.ok { background: var(--success); color: var(--white); }
+
+.reveal-on .tax-table[data-reveal] tbody tr { opacity: 0; transform: translateX(-12px); transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); transition-delay: calc(0.2s + var(--r, 0) * 70ms); }
+.reveal-on .tax-table[data-reveal].is-visible tbody tr { opacity: 1; transform: none; }
+
+.tax-notes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tax-notes li { display: grid; gap: 10px; padding: 18px; border-radius: var(--r); background: var(--off); border: 1px solid var(--line); font-size: 14px; color: var(--gray-8); }
+.tax-notes svg { color: var(--red); }
+.sources { font-size: 13px; color: var(--muted); }
+.sources a { color: var(--gray-8); text-underline-offset: 3px; }
+
+@media (max-width: 960px) {
+  .tax-layout { grid-template-columns: 1fr; }
+  .tax-aside { position: static; }
+  .tax-notes { grid-template-columns: 1fr; }
+}

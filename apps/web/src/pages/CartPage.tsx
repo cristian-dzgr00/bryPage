@@ -1,0 +1,252 @@
+import type { Customer } from '@bryball/core';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { Icon } from '../components/Icon';
+import { BoldButton } from '../components/store/BoldButton';
+import { ProductImage } from '../components/store/ProductImage';
+import { waLink } from '../content/site';
+import { usePageMeta } from '../hooks/usePageMeta';
+import { api, ApiError, type BoldPayment } from '../lib/api';
+import { cop, usd } from '../lib/format';
+import { useCart } from '../state/cart';
+import { useSite } from '../state/site';
+
+type Fields = Required<Customer>;
+const EMPTY: Fields = { name: '', email: '', phone: '', documentId: '', city: '', address: '', notes: '' };
+
+function validate(f: Fields) {
+  const e: Partial<Record<keyof Fields, string>> = {};
+  if (f.name.trim().length < 3) e.name = 'Escribe tu nombre completo.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Escribe un correo válido.';
+  if (!/^[0-9+\s()-]{7,20}$/.test(f.phone.trim())) e.phone = 'Escribe un celular válido.';
+  if (f.city.trim().length < 2) e.city = 'Escribe tu ciudad.';
+  if (f.address.trim().length < 5) e.address = 'Escribe la dirección de entrega.';
+  return e;
+}
+
+/** Bolsa + datos de entrega + pago con Bold. */
+export function CartPage() {
+  usePageMeta('Tu bolsa · BryBall');
+  const { items, subtotal, setQty, remove } = useCart();
+  const { trm, paymentsEnabled } = useSite();
+  const [f, setF] = useState<Fields>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
+  const [status, setStatus] = useState<'idle' | 'sending'>('idle');
+  const [payment, setPayment] = useState<{ p: BoldPayment; orderId: string; amount: number } | null>(null);
+  const [failure, setFailure] = useState('');
+  const sending = useRef(false);
+
+  const set = (k: keyof Fields) => (e: { target: { value: string } }) => {
+    setF((p) => ({ ...p, [k]: e.target.value }));
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }));
+    if (payment) setPayment(null); // cambiar datos invalida el pago preparado
+  };
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (sending.current) return;
+    const errs = validate(f);
+    setErrors(errs);
+    const first = Object.keys(errs)[0];
+    if (first) {
+      document.getElementById(`co-${first}`)?.focus();
+      return;
+    }
+    sending.current = true;
+    setStatus('sending');
+    setFailure('');
+    try {
+      const res = await api.checkout(
+        items.map((i) => ({ productId: i.productId, size: i.size, qty: i.qty })),
+        { ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim() },
+      );
+      try {
+        sessionStorage.setItem(`bryball.order.${res.order.id}`, res.token);
+      } catch {
+        /* nada */
+      }
+      setPayment({ p: res.payment, orderId: res.order.id, amount: res.payment.amount });
+    } catch (err) {
+      setFailure(
+        err instanceof ApiError
+          ? err.status === 409
+            ? `${err.message} Revisa las tallas o la cantidad en tu bolsa.`
+            : err.message
+          : 'No pudimos conectarnos. Revisa tu conexión e intenta otra vez.',
+      );
+    } finally {
+      sending.current = false;
+      setStatus('idle');
+    }
+  }
+
+  if (!items.length) {
+    return (
+      <div className="wrap notfound">
+        <Icon name="bag" size={48} />
+        <h1>Tu bolsa está vacía</h1>
+        <p>Explora la tienda o cotiza un producto de Estados Unidos.</p>
+        <div className="row-btns">
+          <Link className="btn btn-red" to="/tienda">
+            Ir a la tienda
+          </Link>
+          <Link className="btn btn-outline-dark" to="/importar">
+            Importar a pedido
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const waOrder = waLink(
+    ['Hola BryBall, quiero comprar:', ...items.map((i) => `• ${i.brand} ${i.name} — talla ${i.size} × ${i.qty} (${usd(i.priceUSD * i.qty)})`), `Subtotal: ${usd(subtotal)}`].join('\n'),
+  );
+
+  const field = (k: keyof Fields, label: string, opts: { type?: string; auto?: string; required?: boolean; wide?: boolean; mode?: 'tel' | 'email' } = {}) => (
+    <div className={`field ${opts.wide ? 'wide' : ''} ${errors[k] ? 'has-error' : ''}`}>
+      <label htmlFor={`co-${k}`}>
+        {label} {opts.required !== false && <span className="req">*</span>}
+      </label>
+      <input
+        id={`co-${k}`}
+        type={opts.type ?? 'text'}
+        inputMode={opts.mode}
+        autoComplete={opts.auto}
+        value={f[k]}
+        onChange={set(k)}
+        aria-invalid={!!errors[k] || undefined}
+        aria-describedby={errors[k] ? `co-${k}-err` : undefined}
+        maxLength={k === 'address' ? 160 : 100}
+      />
+      {errors[k] && (
+        <span className="err" id={`co-${k}-err`}>
+          {errors[k]}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="wrap checkout">
+      <h1>Tu bolsa</h1>
+      <div className="checkout-grid">
+        <div className="checkout-main">
+          <ul className="cart-list" aria-label="Productos en la bolsa">
+            {items.map((i) => (
+              <li key={`${i.productId}-${i.size}`}>
+                <Link to={`/producto/${i.slug}`} className="cart-thumb">
+                  <ProductImage src={i.image} alt={i.name} />
+                </Link>
+                <div className="cart-info">
+                  <span className="pcard-brand">{i.brand}</span>
+                  <Link to={`/producto/${i.slug}`} className="cart-name">
+                    {i.name}
+                  </Link>
+                  <span className="muted">Talla {i.size}</span>
+                  <div className="qty">
+                    <button type="button" aria-label="Quitar una unidad" onClick={() => setQty(i.productId, i.size, i.qty - 1)} disabled={!!payment}>
+                      −
+                    </button>
+                    <span className="num">{i.qty}</span>
+                    <button type="button" aria-label="Agregar una unidad" disabled={i.qty >= i.maxStock || !!payment} onClick={() => setQty(i.productId, i.size, i.qty + 1)}>
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="cart-right">
+                  <strong className="num">{usd(i.priceUSD * i.qty)}</strong>
+                  <button type="button" className="link-btn" onClick={() => remove(i.productId, i.size)} disabled={!!payment}>
+                    Quitar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <form className="card co-form" onSubmit={onSubmit} noValidate aria-labelledby="co-title">
+            <h2 id="co-title">Datos de entrega</h2>
+            <div className="co-grid">
+              {field('name', 'Nombre completo', { auto: 'name' })}
+              {field('email', 'Correo', { type: 'email', auto: 'email', mode: 'email' })}
+              {field('phone', 'Celular', { type: 'tel', auto: 'tel', mode: 'tel' })}
+              {field('documentId', 'Cédula', { required: false })}
+              {field('city', 'Ciudad', { auto: 'address-level2' })}
+              {field('address', 'Dirección', { auto: 'street-address', wide: true })}
+              <div className="field wide">
+                <label htmlFor="co-notes">Indicaciones para la entrega</label>
+                <textarea id="co-notes" rows={2} maxLength={500} value={f.notes} onChange={set('notes')} />
+              </div>
+            </div>
+
+            {failure && (
+              <div className="notice bad" role="alert">
+                <Icon name="alert" size={20} />
+                <p>{failure}</p>
+              </div>
+            )}
+
+            {!paymentsEnabled ? (
+              <div className="notice warn">
+                <Icon name="alert" size={20} />
+                <div>
+                  <strong>El pago en línea se está activando.</strong>
+                  <p>Mientras tanto, haz tu pedido por WhatsApp y te enviamos el link de pago.</p>
+                  {waOrder && (
+                    <a className="btn btn-wa" href={waOrder} target="_blank" rel="noopener noreferrer">
+                      <Icon name="whatsapp" size={20} /> Pedir por WhatsApp
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : payment ? (
+              <div className="pay-ready">
+                <p>
+                  Pedido <strong>{payment.orderId}</strong> listo. Vas a pagar <strong className="num">{cop(payment.amount)}</strong> en la pasarela segura de Bold.
+                </p>
+                <BoldButton payment={payment.p} customer={{ email: f.email.trim(), fullName: f.name.trim(), phone: f.phone.trim() }} />
+                <button type="button" className="link-btn" onClick={() => setPayment(null)}>
+                  Cambiar mis datos
+                </button>
+              </div>
+            ) : (
+              <button type="submit" className="btn btn-red co-submit" disabled={status === 'sending'}>
+                {status === 'sending' ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" /> Preparando el pago…
+                  </>
+                ) : (
+                  <>
+                    <Icon name="lock" size={18} /> Continuar al pago
+                  </>
+                )}
+              </button>
+            )}
+          </form>
+        </div>
+
+        <aside className="card summary" aria-label="Resumen del pedido">
+          <h2>Resumen</h2>
+          <div className="sum-line">
+            <span>Productos ({items.reduce((s, i) => s + i.qty, 0)})</span>
+            <span className="num">{usd(subtotal)}</span>
+          </div>
+          <div className="sum-line total">
+            <span>Total</span>
+            <strong className="num">{usd(subtotal)}</strong>
+          </div>
+          <p className="sum-cop">
+            Pagas el equivalente en pesos: aprox. <strong className="num">{cop(Math.round(subtotal * trm))}</strong> (TRM {cop(trm)}).
+          </p>
+          <ul className="sum-notes">
+            <li>
+              <Icon name="lock" size={16} /> Pago procesado por Bold. No guardamos datos de tu tarjeta.
+            </li>
+            <li>
+              <Icon name="chat" size={16} /> Después del pago te escribimos para coordinar la entrega.
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  );
+}

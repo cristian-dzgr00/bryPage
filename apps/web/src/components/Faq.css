@@ -1,0 +1,19 @@
+.faq-wrap { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+.faq-wa { justify-self: start; margin-top: 8px; }
+.faq { display: grid; gap: 10px; }
+.faq details { background: var(--white); border: 1px solid var(--line); border-radius: var(--r); transition: border-color 0.2s, box-shadow 0.25s; }
+.faq details:hover { border-color: #cfcfcf; }
+.faq details[open] { border-color: var(--jet); box-shadow: var(--shadow-sm); }
+.faq summary {
+  position: relative; cursor: pointer; list-style: none; padding: 20px 60px 20px 22px;
+  font-family: var(--font-display); font-weight: 700; font-size: 17px; min-height: 44px;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq-icon { position: absolute; right: 20px; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); border-radius: 50%; background: var(--gray-1); transition: background 0.25s, transform 0.3s var(--ease); }
+.faq-icon::before, .faq-icon::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 2px; background: var(--jet); transform: translate(-50%, -50%); transition: transform 0.3s var(--ease), background 0.2s; }
+.faq-icon::after { transform: translate(-50%, -50%) rotate(90deg); }
+.faq details[open] .faq-icon { background: var(--red); transform: translateY(-50%) rotate(180deg); }
+.faq details[open] .faq-icon::before, .faq details[open] .faq-icon::after { background: var(--white); }
+.faq details[open] .faq-icon::after { transform: translate(-50%, -50%) rotate(0); }
+.faq details p { padding: 0 22px 20px; color: var(--gray-8); animation: fade-up 0.35s var(--ease) both; }
+@media (max-width: 860px) { .faq-wrap { grid-template-columns: 1fr; gap: 0; } }

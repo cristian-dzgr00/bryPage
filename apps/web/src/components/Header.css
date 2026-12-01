@@ -1,0 +1,82 @@
+.topbar {
+  background: var(--red); color: var(--white); text-align: center;
+  font-size: 13px; font-weight: 600; padding: 8px var(--pad);
+}
+.topbar a { color: inherit; text-underline-offset: 3px; }
+
+.hdr {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--jet); color: var(--white);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  transition: background 0.25s, box-shadow 0.25s;
+}
+.hdr.is-scrolled { background: rgb(17 17 17 / 0.92); backdrop-filter: blur(12px); box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.6); }
+.hdr-in { display: flex; align-items: center; gap: 28px; height: var(--header-h); padding-inline: var(--pad); max-width: calc(var(--max) + 2 * var(--pad)); }
+.hdr-brand { flex: none; display: flex; align-items: center; transition: transform 0.25s var(--ease); }
+.hdr-brand:hover { transform: rotate(-2deg) scale(1.03); }
+
+.hdr-nav { display: flex; gap: 2px; margin-inline: auto; }
+.hdr-nav a {
+  position: relative; padding: 10px 12px; border-radius: 8px; text-decoration: none;
+  font-size: 15px; font-weight: 500; color: rgb(255 255 255 / 0.78); transition: color 0.2s;
+}
+.hdr-nav a:hover, .hdr-nav a.active { color: var(--white); }
+.hdr-nav a::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: 2px;
+  background: var(--red); transform: scaleX(0); transform-origin: left; transition: transform 0.3s var(--ease);
+}
+.hdr-nav a:hover::after { transform: scaleX(0.5); }
+.hdr-nav a.active::after { transform: scaleX(1); }
+
+.hdr-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.hdr-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: transparent; color: var(--white); cursor: pointer; transition: background 0.2s, color 0.2s;
+}
+.hdr-icon:hover { background: rgb(255 255 255 / 0.1); }
+.hdr-wa { color: var(--whatsapp); }
+.hdr-wa:hover { background: var(--whatsapp); color: var(--jet); }
+.hdr-bag {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; border-radius: 999px;
+  border: 0; background: var(--red); color: var(--white); font-weight: 700; font-size: 14px; cursor: pointer; transition: background 0.2s;
+}
+.hdr-bag:hover { background: var(--red-hover); }
+.hdr-bag-count {
+  display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px;
+  background: rgb(0 0 0 / 0.25); font-variant-numeric: tabular-nums;
+}
+.hdr-bag-count.has { background: var(--white); color: var(--red); animation: pop 0.35s var(--ease); }
+@keyframes pop { 40% { transform: scale(1.25); } }
+.hdr-search { display: flex; align-items: center; gap: 12px; padding: 12px var(--pad) 16px; max-width: calc(var(--max) + 2 * var(--pad)); animation: fade-up 0.25s var(--ease) both; }
+.hdr-search input { flex: 1; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: rgb(255 255 255 / 0.08); color: var(--white); font-size: 16px; }
+.hdr-search input::placeholder { color: #9a9a9a; }
+.hdr-search .btn { min-height: 48px; }
+.hdr-burger { display: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.08); color: var(--white); cursor: pointer; place-items: center; }
+
+.mnav { display: none; }
+
+@media (max-width: 1080px) {
+  .hdr-nav { display: none; }
+  .hdr-actions { margin-left: auto; }
+  .hdr-burger { display: grid; }
+  .mnav:not([hidden]) {
+    display: grid; gap: 18px; position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--header-h)); z-index: 49;
+    padding: 20px var(--pad) 32px; background: var(--jet); overflow-y: auto; align-content: start;
+  }
+  .mnav nav { display: grid; }
+  .mnav nav a {
+    display: flex; justify-content: space-between; align-items: center; min-height: 58px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1); text-decoration: none;
+    font-family: var(--font-display); font-weight: 700; font-size: 22px;
+    animation: fade-up 0.35s var(--ease) both;
+  }
+  .mnav nav a svg { color: var(--red); }
+}
+@media (max-width: 560px) {
+  :root { --header-h: 64px; }
+  .hdr-bag-label { display: none; }
+  .hdr-bag { padding-left: 12px; }
+  .hdr-wa { display: none; }
+  .hdr-in { gap: 12px; }
+  .topbar { font-size: 12px; }
+}

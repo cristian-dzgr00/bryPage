@@ -1,0 +1,32 @@
+/* ═══════════ Movimiento ═══════════
+   Rápido, discreto y una sola vez por elemento. Con "reducir movimiento" todo se muestra quieto. */
+
+.reveal-on [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+.reveal-on [data-reveal='left'] { transform: translate3d(-32px, 0, 0); }
+.reveal-on [data-reveal='right'] { transform: translate3d(32px, 0, 0); }
+.reveal-on [data-reveal='scale'] { transform: scale(0.96); }
+.reveal-on [data-reveal].is-visible { opacity: 1; transform: none; }
+@media (max-width: 900px) {
+  .reveal-on [data-reveal='left'], .reveal-on [data-reveal='right'] { transform: translate3d(0, 28px, 0); }
+}
+
+/* Títulos: suben palabra por palabra */
+.split .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.split .w > span { display: inline-block; }
+.reveal-on [data-reveal='words'] { opacity: 1; transform: none; }
+.reveal-on [data-reveal='words'] .w > span { transform: translateY(105%); transition: transform 0.75s var(--ease); transition-delay: calc(var(--i, 0) * 55ms); }
+.reveal-on [data-reveal='words'].is-visible .w > span { transform: none; }
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes float { 50% { transform: translateY(-10px) rotate(-1deg); } }
+@keyframes pulse-ring { 0% { transform: scale(0.9); opacity: 0.7; } 100% { transform: scale(1.6); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

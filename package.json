@@ -1,0 +1,24 @@
+{
+  "name": "brypage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BryBall Importaciones — tienda en línea, panel de administración, pagos con Bold y cotizador de importaciones",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @bryball/api\" \"npm run dev -w @bryball/web\"",
+    "build": "npm run build -w @bryball/web && npm run build -w @bryball/api",
+    "start": "npm run start -w @bryball/api",
+    "test": "npm run test -w @bryball/core && npm run test -w @bryball/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "typescript": "~5.9.3"
+  }
+}

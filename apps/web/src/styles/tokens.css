@@ -1,0 +1,54 @@
+/*
+  VOICE   tienda de sneakers seria y cercana: clara con precios e impuestos
+  IDEA    la etiqueta de un tenis nuevo: negro, blanco y un rojo que marca lo importante
+  PICTURE el logo de BryBall flotando sobre un halo rojo, con la ruta MIA → COL
+  COLOUR  60% blancos · 25% negros · 10% rojo BryBall · 5% verde/amarillo funcionales
+  TYPE    Manrope para titulares, Inter para texto; cifras tabulares
+*/
+:root {
+  color-scheme: light;
+
+  /* Paleta oficial */
+  --red: #c8102e;
+  --red-hover: #a60d25;
+  --red-deep: #8e0b20;
+  --red-soft: #fce8ec;
+  --jet: #111111;
+  --black: #000000;
+  --white: #ffffff;
+  --off: #fafafa;
+  --gray-1: #f5f5f5;
+  --border: #e5e5e5;
+  --gray-5: #757575;
+  --gray-8: #333333;
+  --success: #16a34a;
+  --whatsapp: #25d366;
+  --yellow: #f4b740;
+
+  /* Roles */
+  --bg: var(--white);
+  --ink: var(--jet);
+  --muted: var(--gray-5);
+  --line: var(--border);
+  --surface: var(--gray-1);
+
+  /* Tipografía */
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-hero: clamp(40px, 6.2vw, 80px);
+  --fs-h2: clamp(30px, 3.8vw, 48px);
+  --fs-h3: 20px;
+  --fs-body: 16px;
+
+  /* Sistema */
+  --r-sm: 10px;
+  --r: 16px;
+  --r-lg: 24px;
+  --shadow-sm: 0 1px 2px rgb(17 17 17 / 0.06);
+  --shadow: 0 10px 30px -14px rgb(17 17 17 / 0.22);
+  --shadow-red: 0 12px 28px -12px rgb(200 16 46 / 0.55);
+  --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --max: 1240px;
+  --pad: max(5vw, 16px);
+  --header-h: 72px;
+}
