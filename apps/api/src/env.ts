@@ -17,6 +17,12 @@ const EnvSchema = z.object({
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PASSWORD: z.string().min(10, 'ADMIN_PASSWORD debe tener al menos 10 caracteres').optional(),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET debe tener al menos 32 caracteres').optional(),
+  /** Correo para enviar los enlaces de recuperación de contraseña (opcional). */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
   /** Llaves de Bold (Botón de pagos). Sin ellas el pago en línea queda deshabilitado. */
   BOLD_API_KEY: z.string().optional(),
   BOLD_SECRET_KEY: z.string().optional(),

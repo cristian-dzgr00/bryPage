@@ -9,12 +9,15 @@ import { rateLimit } from '../middleware/rateLimit';
 import type { CustomersRepository } from '../repositories/customersRepository';
 import type { OrdersRepository, SettingsRepository } from '../repositories/ordersRepository';
 import type { ProductsRepository } from '../repositories/productsRepository';
+import type { SendMail } from '../services/mailer';
 import type { SubcategoriesRepository } from '../repositories/subcategoriesRepository';
 import { hashPassword, signSession, verifyPassword } from '../services/auth';
 import {
   AdminPasswordSchema,
   AdminUserCreateSchema,
   AdminUserUpdateSchema,
+  ForgotSchema,
+  ResetSchema,
   LoginSchema,
   MyEmailSchema,
   MyPasswordSchema,
@@ -30,6 +33,9 @@ export interface AdminDeps {
   users: AdminUsersRepository;
   /** Clave con la que se firman las sesiones del panel. */
   key: string;
+  /** Envío de correos; null si no hay SMTP (el enlace queda en los registros del servidor). */
+  sendMail: SendMail | null;
+  publicUrl: string;
   products: ProductsRepository;
   subcategories: SubcategoriesRepository;
   customers: CustomersRepository;
@@ -79,6 +85,48 @@ export function adminRouter(d: AdminDeps): Router {
     res.json(found.user);
   });
 
+  // ── Recuperar contraseña ──
+  // Responde lo mismo exista o no el correo, para no revelar quién tiene acceso al panel
+  r.post('/forgot', rateLimit({ windowMs: 15 * 60_000, max: 5 }), express.json({ limit: '4kb' }), async (req, res) => {
+    const { email } = ForgotSchema.parse(req.body);
+    const found = d.users.credentials(email);
+    if (found?.user.active) {
+      const token = d.users.createReset(found.user.id);
+      const link = `${d.publicUrl.replace(/\/$/, '')}/admin/restablecer?token=${token}`;
+      const text = `Hola ${found.user.name},\n\nPara crear una contraseña nueva del panel de BryBall abre este enlace (vence en 30 minutos y sirve una sola vez):\n${link}\n\nSi no lo pediste, ignora este correo.`;
+      const html = `<p>Hola ${found.user.name.replace(/[<>&"]/g, '')},</p><p>Para crear una contraseña nueva del panel de BryBall abre este enlace (vence en 30 minutos y sirve una sola vez):</p><p><a href="${link}">Crear contraseña nueva</a></p><p>Si no lo pediste, ignora este correo.</p>`;
+      if (d.sendMail) {
+        try {
+          await d.sendMail({ to: found.user.email, subject: 'Recupera tu contraseña · Panel BryBall', text, html });
+        } catch (err) {
+          console.error('No se pudo enviar el correo de recuperación:', err);
+        }
+      } else {
+        console.warn(`[recuperar contraseña] Sin SMTP configurado. Enlace para ${found.user.email}: ${link}`);
+      }
+    }
+    res.json({ ok: true, message: 'Si el correo tiene acceso al panel, te enviamos un enlace para crear una contraseña nueva.' });
+  });
+
+  r.get('/reset/:token', (req, res) => {
+    const u = d.users.resetOwner(String(req.params.token));
+    if (!u) {
+      res.status(400).json({ error: 'invalid_token', message: 'El enlace no es válido o ya venció. Pide uno nuevo.' });
+      return;
+    }
+    res.json({ email: u.email });
+  });
+
+  r.post('/reset', rateLimit({ windowMs: 15 * 60_000, max: 10 }), express.json({ limit: '4kb' }), (req, res) => {
+    const { token, password } = ResetSchema.parse(req.body);
+    const u = d.users.consumeReset(token, hashPassword(password));
+    if (!u) {
+      res.status(400).json({ error: 'invalid_token', message: 'El enlace no es válido o ya venció. Pide uno nuevo.' });
+      return;
+    }
+    res.json({ ok: true, email: u.email });
+  });
+
   r.post('/logout', (_req, res) => {
     res.setHeader('Set-Cookie', cookie('', 0));
     res.json({ ok: true });
@@ -115,7 +163,10 @@ export function adminRouter(d: AdminDeps): Router {
   });
 
   // ── Usuarios del panel (solo el administrador) ──
-  r.get('/users', requireOwner, (_req, res) => res.json(d.users.list()));
+  r.get('/users', requireOwner, (_req, res) => {
+    const pending = new Set(d.users.pendingResets());
+    res.json(d.users.list().map((u) => ({ ...u, resetRequested: pending.has(u.id) })));
+  });
   r.post('/users', requireOwner, express.json({ limit: '4kb' }), (req, res) => {
     const { name, email, role, password } = AdminUserCreateSchema.parse(req.body);
     if (d.users.emailTaken(email)) {

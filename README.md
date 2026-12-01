@@ -39,6 +39,7 @@ bryPage/
 ## Seguridad
 
 - Panel: usuarios guardados en la base (administrador y trabajadores). El primer administrador se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; después se manejan desde Configuración y Usuarios. Cambiar la contraseña o quitar el acceso cierra las sesiones abiertas de ese usuario. Los trabajadores no ven Usuarios ni Ajustes.
+- Recuperar contraseña del panel: enlace de un solo uso que vence en 30 minutos (en la base solo se guarda su hash). Se envía por SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`); sin SMTP queda en los registros del servidor. La respuesta es la misma exista o no el correo.
 
 - Cuentas de clientes: contraseñas con scrypt, sesión en cookie HttpOnly `bb_cliente` (SameSite=Lax, 30 días) firmada con una clave distinta a la del panel. La bolsa se guarda en la cuenta y cada pedido queda asociado al cliente.
 

@@ -162,3 +162,5 @@ export const MyEmailSchema = z.object({
   currentPassword: z.string().min(1).max(100),
 });
 export const MyPasswordSchema = z.object({ currentPassword: z.string().min(1).max(100), newPassword: adminPassword });
+export const ForgotSchema = z.object({ email: z.email('Correo no válido').max(120).transform((v) => v.trim().toLowerCase()) });
+export const ResetSchema = z.object({ token: z.string().min(20).max(200), password: adminPassword });

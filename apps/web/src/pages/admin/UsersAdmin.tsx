@@ -181,6 +181,7 @@ export function UsersAdmin({ me }: { me: AdminUser }) {
                       <span className="user-tags">
                         <span className={`pill ${u.role === 'owner' ? '' : 'zero'}`}>{ADMIN_ROLE_LABEL[u.role]}</span>
                         {!u.active && <span className="pill off">Sin acceso</span>}
+                        {u.resetRequested && <span className="pill warn-pill" title="Si no le llegó el correo, usa «Nueva contraseña».">Pidió recuperar contraseña</span>}
                       </span>
                     </div>
                     <div className="row-btns">

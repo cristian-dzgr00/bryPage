@@ -113,6 +113,9 @@ export const api = {
     login: (email: string, password: string) => request<AdminUser>('/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
     logout: () => request<{ ok: true }>('/admin/logout', { method: 'POST' }),
     me: () => request<AdminUser>('/admin/me'),
+    forgot: (email: string) => request<{ ok: true; message: string }>('/admin/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+    checkReset: (token: string) => request<{ email: string }>(`/admin/reset/${encodeURIComponent(token)}`),
+    reset: (token: string, password: string) => request<{ ok: true; email: string }>('/admin/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
     changeMyEmail: (email: string, currentPassword: string) =>
       request<AdminUser>('/admin/me/email', { method: 'PUT', headers: ADMIN, body: JSON.stringify({ email, currentPassword }) }),
     changeMyPassword: (currentPassword: string, newPassword: string) =>

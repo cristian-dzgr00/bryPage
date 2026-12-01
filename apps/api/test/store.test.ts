@@ -12,6 +12,7 @@ const BOLD = { apiKey: 'identity-key', secretKey: 'secret-key' };
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex');
 
 let voucher: { status: string; transactionId?: string } | null = null;
+const mails: { to: string; text: string }[] = [];
 
 function makeApp(opts: { withBold?: boolean } = {}) {
   return createApp({
@@ -26,6 +27,9 @@ function makeApp(opts: { withBold?: boolean } = {}) {
     bold: opts.withBold === false ? null : BOLD,
     fetchVoucher: async () => voucher,
     sessionSecret: 'k'.repeat(40),
+    sendMail: async (m) => {
+      mails.push(m);
+    },
   });
 }
 
@@ -127,6 +131,38 @@ describe('usuarios del panel', () => {
     expect((await owner.put(`/api/admin/users/${meId}`).set(H).send({ name: 'Yo', role: 'staff', active: true })).status).toBe(400);
     expect((await owner.delete(`/api/admin/users/${meId}`).set(H)).status).toBe(400);
     expect((await owner.delete(`/api/admin/users/${created.body.id}`).set(H)).status).toBe(204);
+  });
+});
+
+describe('recuperar contraseña del panel', () => {
+  it('envía un enlace que vence, sirve una sola vez y cierra las sesiones abiertas', async () => {
+    mails.length = 0;
+    const app = makeApp();
+    const open = request.agent(app);
+    await open.post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' });
+
+    // Correo que no existe: misma respuesta y no se envía nada
+    const none = await request(app).post('/api/admin/forgot').send({ email: 'nadie@bryball.co' });
+    expect(none.status).toBe(200);
+    expect(mails).toHaveLength(0);
+
+    const res = await request(app).post('/api/admin/forgot').send({ email: ADMIN.email.toUpperCase() });
+    expect(res.body.message).toBe(none.body.message);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.to).toBe(ADMIN.email);
+    const token = /token=([\w-]+)/.exec(mails[0]!.text)![1]!;
+    expect(mails[0]!.text).toContain('https://bryball.test/admin/restablecer?token=');
+
+    expect((await request(app).get(`/api/admin/reset/${token}`)).body.email).toBe(ADMIN.email);
+    expect((await request(app).get('/api/admin/users').set('Cookie', await login(app))).body[0].resetRequested).toBe(true);
+    expect((await request(app).post('/api/admin/reset').send({ token, password: 'corta' })).status).toBe(400);
+    expect((await request(app).post('/api/admin/reset').send({ token, password: 'clave-recuperada-1' })).status).toBe(200);
+    // El enlace ya se usó, la sesión vieja se cerró y la clave anterior ya no sirve
+    expect((await request(app).post('/api/admin/reset').send({ token, password: 'otra-clave-mas-1' })).status).toBe(400);
+    expect((await open.get('/api/admin/me')).status).toBe(401);
+    expect((await request(app).post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-super-segura' })).status).toBe(401);
+    expect((await request(app).post('/api/admin/login').send({ email: ADMIN.email, password: 'clave-recuperada-1' })).status).toBe(200);
+    expect((await request(app).post('/api/admin/reset').send({ token: 'x'.repeat(43), password: 'clave-recuperada-1' })).status).toBe(400);
   });
 });
 

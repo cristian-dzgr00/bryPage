@@ -1,5 +1,9 @@
 import type { AdminRole, AdminUser } from '@bryball/core';
+import { createHash, randomBytes } from 'node:crypto';
 import type { DB } from '../db/database';
+
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+const RESET_TTL_MS = 30 * 60 * 1000; // 30 minutos
 
 interface Row {
   id: number;
@@ -92,6 +96,42 @@ export class AdminUsersRepository {
     this.db
       .prepare('UPDATE admin_users SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?')
       .run(passwordHash, new Date().toISOString(), id);
+  }
+
+  /** Crea un enlace de recuperación (anula los anteriores). Devuelve el token en claro, que solo viaja en el enlace. */
+  createReset(userId: number): string {
+    const token = randomBytes(32).toString('base64url');
+    const now = Date.now();
+    this.db.prepare('DELETE FROM admin_password_resets WHERE user_id = ?').run(userId);
+    this.db
+      .prepare('INSERT INTO admin_password_resets (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)')
+      .run(userId, sha256(token), new Date(now + RESET_TTL_MS).toISOString(), new Date(now).toISOString());
+    return token;
+  }
+
+  /** Usuario dueño de un enlace vigente y sin usar, o null. */
+  resetOwner(token: string): AdminUser | null {
+    const r = this.db
+      .prepare('SELECT user_id FROM admin_password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+      .get(sha256(token), new Date().toISOString()) as { user_id: number } | undefined;
+    const u = r ? this.byId(r.user_id) : null;
+    return u?.active ? u : null;
+  }
+
+  /** Cambia la contraseña con el enlace y lo deja usado (sirve una sola vez). */
+  consumeReset(token: string, passwordHash: string): AdminUser | null {
+    const u = this.resetOwner(token);
+    if (!u) return null;
+    this.setPassword(u.id, passwordHash);
+    this.db.prepare('UPDATE admin_password_resets SET used_at = ? WHERE token_hash = ?').run(new Date().toISOString(), sha256(token));
+    return u;
+  }
+
+  /** Ids de usuarios con una solicitud de recuperación vigente (para avisarle al administrador). */
+  pendingResets(): number[] {
+    return (
+      this.db.prepare('SELECT user_id FROM admin_password_resets WHERE used_at IS NULL AND expires_at > ?').all(new Date().toISOString()) as { user_id: number }[]
+    ).map((r) => r.user_id);
   }
 
   remove(id: number): boolean {

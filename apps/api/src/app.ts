@@ -12,6 +12,7 @@ import { CustomersRepository } from './repositories/customersRepository';
 import { SubcategoriesRepository } from './repositories/subcategoriesRepository';
 import { ProductsRepository } from './repositories/productsRepository';
 import { adminKey } from './middleware/admin';
+import type { SendMail } from './services/mailer';
 import { customerKey } from './middleware/customer';
 import { AdminUsersRepository } from './repositories/adminUsersRepository';
 import { accountRouter } from './routes/account';
@@ -37,6 +38,8 @@ export interface AppDeps {
   admin: AdminAuth | null;
   /** Secreto para firmar las sesiones de clientes. */
   sessionSecret: string;
+  /** Envío de correos (recuperar contraseña). */
+  sendMail?: SendMail | null;
   bold: BoldConfig | null;
   boldTestMode?: boolean;
   /** Permite sustituir la consulta a Bold en pruebas. */
@@ -88,7 +91,7 @@ export function createApp(deps: AppDeps): Express {
 
   // El webhook necesita el cuerpo crudo para verificar la firma: va antes del parser JSON
   app.use('/api/payments', rateLimit({ windowMs: 60_000, max: 120 }), paymentsRouter(deps.db, deps.bold, service, !!deps.boldTestMode));
-  app.use('/api/admin', adminRouter({ users: adminUsers, key: adminKey(deps.sessionSecret), products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
+  app.use('/api/admin', adminRouter({ users: adminUsers, key: adminKey(deps.sessionSecret), sendMail: deps.sendMail ?? null, publicUrl: deps.publicUrl, products, subcategories, customers, orders, settings, uploadsDir: deps.uploadsDir, secureCookies: !!deps.secureCookies, trm }));
 
   app.use(express.json({ limit: '32kb' }));
   app.use('/uploads', express.static(resolve(deps.uploadsDir), { maxAge: '30d', immutable: true, index: false, fallthrough: false }));

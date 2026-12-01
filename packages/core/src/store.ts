@@ -101,6 +101,8 @@ export interface AdminUser {
   role: AdminRole;
   active: boolean;
   createdAt: string;
+  /** Pidió recuperar su contraseña y el enlace sigue vigente (solo en la lista del administrador). */
+  resetRequested?: boolean;
 }
 
 /** Cuenta de cliente (sin contraseña). */

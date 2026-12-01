@@ -85,6 +85,10 @@
 .pass-row { display: flex; gap: 8px; align-items: center; }
 .pass-row input { flex: 1; font-family: ui-monospace, Menlo, monospace; }
 .user-tags { display: flex; gap: 6px; margin-top: 6px; }
+.pill.warn-pill { background: #fff6e0; color: #7a5300; }
+.login-help { text-align: center; font-size: 14px; }
+.login-forgot { justify-self: center; font-size: 14px; }
+.login-card .notice p { margin: 0; }
 .pill.off { background: var(--gray-1); color: var(--gray-8); }
 .cat-list li.is-off strong { color: var(--muted); }
 .cat-edit select { min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; background: var(--white); }

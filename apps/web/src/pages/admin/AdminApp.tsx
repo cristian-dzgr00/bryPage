@@ -1,6 +1,6 @@
 import { ADMIN_ROLE_LABEL, type AdminUser } from '@bryball/core';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { Logo } from '../../components/Logo';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -9,6 +9,7 @@ import { AccountSettings } from './AccountSettings';
 import { CategoriesAdmin } from './CategoriesAdmin';
 import { CustomersAdmin } from './CustomersAdmin';
 import { OrdersAdmin } from './OrdersAdmin';
+import { ResetPassword } from './ResetPassword';
 import { ProductEditor } from './ProductEditor';
 import { ProductsAdmin } from './ProductsAdmin';
 import { SettingsAdmin } from './SettingsAdmin';
@@ -21,6 +22,7 @@ type Session = { state: 'checking' } | { state: 'out'; disabled?: boolean } | { 
 export default function AdminApp() {
   usePageMeta('Panel · BryBall');
   const [session, setSession] = useState<Session>({ state: 'checking' });
+  const loc = useLocation();
 
   useEffect(() => {
     const robots = document.createElement('meta');
@@ -34,6 +36,8 @@ export default function AdminApp() {
     return () => robots.remove();
   }, []);
 
+  // El enlace del correo funciona con o sin sesión iniciada
+  if (loc.pathname.replace(/\/$/, '') === '/admin/restablecer') return <ResetPassword />;
   if (session.state === 'checking') return <div className="admin-loading">Cargando panel…</div>;
   if (session.state === 'out') return <Login disabled={session.disabled} onIn={(user) => setSession({ state: 'in', user })} />;
 
@@ -112,9 +116,17 @@ export default function AdminApp() {
 }
 
 function Login({ onIn, disabled }: { onIn: (user: AdminUser) => void; disabled?: boolean }) {
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [error, setError] = useState('');
+  const [sent, setSent] = useState('');
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
+
+  const switchTo = (m: 'login' | 'forgot') => {
+    setMode(m);
+    setError('');
+    setSent('');
+  };
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -122,11 +134,19 @@ function Login({ onIn, disabled }: { onIn: (user: AdminUser) => void; disabled?:
     setBusy(true);
     setError('');
     try {
-      const r = await api.admin.login(String(fd.get('email')), String(fd.get('password')));
-      onIn(r);
-      nav('/admin');
+      if (mode === 'forgot') {
+        const email = String(fd.get('email') ?? '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setError('Escribe un correo válido.');
+          return;
+        }
+        setSent((await api.admin.forgot(email)).message);
+      } else {
+        onIn(await api.admin.login(String(fd.get('email')), String(fd.get('password'))));
+        nav('/admin');
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.');
+      setError(err instanceof ApiError ? (err.status === 429 ? 'Demasiados intentos. Espera unos minutos.' : err.message) : 'No se pudo conectar con el servidor.');
     } finally {
       setBusy(false);
     }
@@ -134,28 +154,44 @@ function Login({ onIn, disabled }: { onIn: (user: AdminUser) => void; disabled?:
 
   return (
     <div className="login">
-      <form className="login-card" onSubmit={submit}>
+      <form className="login-card" onSubmit={submit} noValidate key={mode}>
         <Logo height={70} />
-        <h1>Panel de BryBall</h1>
+        <h1>{mode === 'login' ? 'Panel de BryBall' : 'Recuperar contraseña'}</h1>
         {disabled ? (
           <p className="notice warn">El panel no está configurado en el servidor. Define ADMIN_EMAIL, ADMIN_PASSWORD y SESSION_SECRET.</p>
+        ) : mode === 'forgot' && sent ? (
+          <>
+            <div className="notice ok" role="status">
+              <Icon name="check" size={20} />
+              <p>{sent} Revisa también la carpeta de spam. Si no te llega, pídele al administrador una contraseña nueva.</p>
+            </div>
+            <button type="button" className="btn btn-dark" onClick={() => switchTo('login')}>
+              Volver a iniciar sesión
+            </button>
+          </>
         ) : (
           <>
+            {mode === 'forgot' && <p className="muted login-help">Escribe el correo con el que entras al panel y te enviamos un enlace para crear una contraseña nueva.</p>}
             <div className="field">
               <label htmlFor="lg-email">Correo</label>
               <input id="lg-email" name="email" type="email" autoComplete="username" required />
             </div>
-            <div className="field">
-              <label htmlFor="lg-pass">Contraseña</label>
-              <input id="lg-pass" name="password" type="password" autoComplete="current-password" required />
-            </div>
+            {mode === 'login' && (
+              <div className="field">
+                <label htmlFor="lg-pass">Contraseña</label>
+                <input id="lg-pass" name="password" type="password" autoComplete="current-password" required />
+              </div>
+            )}
             {error && (
               <p className="err" role="alert">
                 {error}
               </p>
             )}
             <button className="btn btn-red" type="submit" disabled={busy}>
-              {busy ? 'Entrando…' : 'Entrar'}
+              {mode === 'login' ? (busy ? 'Entrando…' : 'Entrar') : busy ? 'Enviando…' : 'Enviar enlace'}
+            </button>
+            <button type="button" className="link-btn login-forgot" onClick={() => switchTo(mode === 'login' ? 'forgot' : 'login')}>
+              {mode === 'login' ? '¿Olvidaste tu contraseña?' : 'Volver a iniciar sesión'}
             </button>
           </>
         )}

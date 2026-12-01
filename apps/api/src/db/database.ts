@@ -94,6 +94,15 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );`,
+  // v5: enlaces para recuperar la contraseña del panel (se guarda solo el hash del token)
+  `CREATE TABLE admin_password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  );`,
 ];
 
 /** Abre la base SQLite (archivo o ':memory:') y aplica las migraciones pendientes. */
