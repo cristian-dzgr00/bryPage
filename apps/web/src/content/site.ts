@@ -14,8 +14,9 @@ export const SITE = {
   whatsappDisplay: '+57 320 360 7478',
   /** Pendientes: agrega aquí los datos reales para que aparezcan en la página. */
   email: null as string | null,
-  instagram: null as string | null,
-  tiktok: null as string | null,
+  instagram: 'https://www.instagram.com/bryballimportacionesjr/' as string | null,
+  facebook: 'https://www.facebook.com/profile.php?id=61573947734951' as string | null,
+  tiktok: 'https://www.tiktok.com/@bryballimportacionesjr' as string | null,
   city: 'Villavicencio, Meta',
 };
 

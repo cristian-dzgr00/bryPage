@@ -20,3 +20,5 @@
 
 @media (max-width: 860px) { .ftr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ftr-brand { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .ftr-grid { grid-template-columns: 1fr; } .ftr-cta-btns { width: 100%; display: grid; } .ftr-cta-btns .btn { width: 100%; } }
+.ftr-grid a.ftr-social { gap: 10px; }
+.ftr-social svg { color: var(--red); flex: none; }

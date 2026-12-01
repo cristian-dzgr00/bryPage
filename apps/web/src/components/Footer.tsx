@@ -9,9 +9,10 @@ export function Footer() {
   const wa = waLink('Hola BryBall, quiero más información.');
   const year = new Date().getFullYear();
   const social = [
-    SITE.instagram && { label: 'Instagram', href: `https://www.instagram.com/${SITE.instagram}` },
-    SITE.tiktok && { label: 'TikTok', href: `https://www.tiktok.com/@${SITE.tiktok}` },
-  ].filter(Boolean) as { label: string; href: string }[];
+    SITE.instagram && { label: 'Instagram', href: SITE.instagram, icon: 'instagram' as const },
+    SITE.facebook && { label: 'Facebook', href: SITE.facebook, icon: 'facebook' as const },
+    SITE.tiktok && { label: 'TikTok', href: SITE.tiktok, icon: 'tiktok' as const },
+  ].filter(Boolean) as { label: string; href: string; icon: 'instagram' | 'facebook' | 'tiktok' }[];
 
   return (
     <footer className="ftr">
@@ -53,13 +54,19 @@ export function Footer() {
             </a>
           )}
           {SITE.email && <a href={`mailto:${SITE.email}`}>{SITE.email}</a>}
-          {social.map((s) => (
-            <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">
-              {s.label}
-            </a>
-          ))}
           <span>{SITE.city}, Colombia</span>
         </div>
+
+        {social.length > 0 && (
+          <div>
+            <h3>Síguenos</h3>
+            {social.map((s) => (
+              <a key={s.label} className="ftr-social" href={s.href} target="_blank" rel="noopener noreferrer">
+                <Icon name={s.icon} size={20} /> {s.label}
+              </a>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="wrap ftr-bottom">
